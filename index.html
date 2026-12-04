@@ -3,152 +3,235 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Gemini 4 Live Translate · YouTube 实时语音同传</title>
+    <title>Gemini 4 Live · 实时语音同传工作台</title>
   </head>
   <body>
-    <div class="app">
+    <div class="studio">
       <header class="topbar">
         <div class="brand">
-          <span class="dot" data-status-dot></span>
-          <h1>Gemini 4 Live Translate</h1>
-          <select class="picker" data-preset aria-label="YouTube 预设视频"></select>
-          <form class="yt-form" data-yt-form>
-            <input
-              type="text"
-              class="yt-input"
-              data-yt-input
-              placeholder="粘贴任意 YouTube 链接或 Video ID…"
-              spellcheck="false"
-            />
-            <button class="btn-subtle" data-action="load-yt" type="submit">加载</button>
-          </form>
-          <span class="arrow" aria-hidden="true">→</span>
-          <select class="picker lang-picker" data-target-lang aria-label="目标输出语言"></select>
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <rect x="2" y="6" width="2.2" height="8" rx="1.1" fill="currentColor" opacity="0.55" />
+              <rect x="6.2" y="3" width="2.2" height="14" rx="1.1" fill="currentColor" />
+              <rect x="10.4" y="5" width="2.2" height="10" rx="1.1" fill="#38bdf8" />
+              <rect x="14.6" y="2" width="2.2" height="16" rx="1.1" fill="#10b981" />
+            </svg>
+          </span>
+          <span class="brand-name">Gemini 4 Live</span>
+          <span class="brand-sub">同传工作台</span>
         </div>
-        <div class="conn" data-conn>未连接</div>
+
+        <form class="yt-form" data-yt-form>
+          <span class="yt-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
+            </svg>
+          </span>
+          <input
+            type="text"
+            class="yt-input"
+            data-yt-input
+            aria-label="YouTube 视频链接或 ID"
+            placeholder="粘贴任意 YouTube 链接或 11 位 Video ID…"
+            spellcheck="false"
+          />
+          <button class="yt-load-btn" data-action="load-yt" type="submit">载入视频</button>
+        </form>
+
+        <div class="tally">
+          <span class="tally-dot" data-status-dot></span>
+          <span class="tally-text" data-conn>就绪</span>
+        </div>
       </header>
 
-      <main class="stage">
-        <section class="transcript">
-          <div class="media-hero">
-            <div class="video-frame">
-              <video data-video playsinline preload="metadata"></video>
-              <div class="video-meta">
-                <span class="video-title" data-video-title>正在准备 YouTube 视频…</span>
-                <a class="video-link" data-video-link href="https://www.youtube.com" target="_blank" rel="noreferrer">
-                  <span data-video-channel>YouTube</span> ↗
-                </a>
+      <main class="workspace">
+        <section class="stage-col">
+          <div class="cinema-card">
+            <div class="video-viewport">
+              <video data-video playsinline preload="none"></video>
+              <div class="video-poster" data-video-poster>
+                <img
+                  class="poster-img"
+                  data-poster-img
+                  src="https://i.ytimg.com/vi/oFK5wiVn1oI/hqdefault.jpg"
+                  alt="黄仁勋参议院听证会画面"
+                />
+                <div class="poster-scrim"></div>
+                <div class="poster-top">
+                  <span class="poster-tag" data-video-tag>国会质询 · 12.03</span>
+                  <span class="poster-channel" data-poster-channel>Forbes Breaking News</span>
+                </div>
+                <button class="poster-play" data-action="hero-play" type="button" aria-label="开始同传播放">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+                  </svg>
+                </button>
+                <div class="poster-bottom">
+                  <h2 class="poster-title" data-poster-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</h2>
+                  <p class="poster-sub" data-poster-sub></p>
+                </div>
               </div>
             </div>
 
-            <div class="live-stack">
-              <div class="live-box">
-                <div class="live-head">
-                  <span class="live-label">原音实时识别</span>
-                  <span class="badge-mini" data-source-badge>待机</span>
-                </div>
-                <div class="live-text" data-live-source>
-                  <span class="empty">点击「开始同传播放」后，一边播放 YouTube 视频，一边实时收听目标语言配音…</span>
-                </div>
+            <div class="transport">
+              <button class="transport-btn" data-action="toggle-mini" type="button" aria-label="播放或暂停">
+                <svg class="icon-play" data-mini-play width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                  <path d="M7 5v14l11-7L7 5Z" />
+                </svg>
+                <svg class="icon-pause" data-mini-pause width="14" height="14" viewBox="0 0 24 24" fill="currentColor" hidden>
+                  <path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" />
+                </svg>
+              </button>
+              <span class="time-readout" data-time>0:00</span>
+              <div class="progress-bar" data-progress-bar role="slider" aria-label="播放进度" tabindex="0">
+                <div class="progress-buffered" data-progress-buffered></div>
+                <div class="progress-played" data-progress-played></div>
               </div>
+              <span class="time-readout" data-duration>--:--</span>
+              <a class="ext-link" data-video-link href="https://www.youtube.com" target="_blank" rel="noreferrer">
+                <span data-video-channel>YouTube</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M7 17 17 7M9 7h8v8" />
+                </svg>
+              </a>
+            </div>
+          </div>
 
-              <div class="live-box translated" data-translated-card>
-                <div class="live-head">
-                  <span class="live-label" data-translated-label>目标语音输出 · 英语 (English)</span>
-                  <span class="badge-mini" data-translated-badge>等待语音</span>
-                </div>
-                <div class="live-text" data-live-translated>
-                  <span class="empty">正在等待目标语言语音流…</span>
-                </div>
+          <div class="caption-deck">
+            <div class="caption-target" data-translated-card>
+              <div class="caption-head">
+                <span class="caption-label" data-translated-label>同传输出 · 简体中文</span>
+                <span class="caption-badge" data-translated-badge>等待语音</span>
+              </div>
+              <div class="caption-body primary" data-live-translated>
+                <span class="empty">点击「开始同传播放」后，实时译文与目标语言配音将在此同步呈现…</span>
+              </div>
+            </div>
+
+            <div class="caption-source">
+              <div class="caption-head">
+                <span class="caption-label">原音听写 · SOURCE</span>
+                <span class="caption-badge" data-source-badge>待机</span>
+              </div>
+              <div class="caption-body secondary" data-live-source>
+                <span class="empty">等待视频播放并采集原声音频…</span>
               </div>
             </div>
           </div>
 
-          <div class="segments-head">
-            <span>双语对照时间轴</span>
-            <span class="count" data-seg-count>0 段</span>
+          <div class="preset-section">
+            <div class="preset-head">
+              <span>快速切换现场录像</span>
+              <span class="preset-current" data-video-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</span>
+            </div>
+            <div class="preset-strip" data-preset-strip></div>
+            <select data-preset aria-label="YouTube 预设视频" hidden></select>
           </div>
-          <ol class="segments" data-segments></ol>
         </section>
 
-        <aside class="panel">
-          <div class="controls">
-            <button class="primary" data-action="toggle" type="button">开始同传播放</button>
-            <button data-action="restart" type="button">重来</button>
-          </div>
-
-          <label class="select-field">
-            <span>同传模型</span>
-            <select data-model>
-              <option value="gemini-4-live-translate">gemini-4-live-translate（专精同传 · 保音色）</option>
-              <option value="gemini-4-live">gemini-4-live（通用实时代理）</option>
-            </select>
-          </label>
-
-          <div class="mix-block">
-            <div class="block-head">
-              <span>听音模式</span>
-              <b data-duck-badge hidden>闪避压低中</b>
+        <aside class="console-col">
+          <div class="console-card">
+            <div class="action-row">
+              <button class="btn-primary" data-action="toggle" type="button">开始同传播放</button>
+              <button class="btn-ghost" data-action="restart" type="button">重来</button>
             </div>
-            <div class="segmented" data-mix-mode>
-              <button type="button" data-mode="duck" class="active">同传闪避</button>
-              <button type="button" data-mode="translated">仅听译音</button>
-              <button type="button" data-mode="balanced">双轨原声</button>
+
+            <div class="route-grid">
+              <label class="control-field">
+                <span>输出语言</span>
+                <select data-target-lang></select>
+              </label>
+              <label class="control-field">
+                <span>同传模型</span>
+                <select data-model>
+                  <option value="gemini-4-live-translate">Gemini 4 Live Translate（保音色）</option>
+                  <option value="gemini-4-live">Gemini 4 Live（通用代理）</option>
+                </select>
+              </label>
             </div>
-          </div>
 
-          <div class="fields">
-            <label class="field">
-              <span>原音音量 <b data-source-vol-value>85%</b></span>
-              <input type="range" min="0" max="100" step="5" value="85" data-source-vol />
-            </label>
-            <label class="field">
-              <span>译音音量 <b data-translated-vol-value>100%</b></span>
-              <input type="range" min="0" max="150" step="5" value="100" data-translated-vol />
-            </label>
-            <label class="field">
-              <span>播放倍速 <b data-rate-value>1.0×</b></span>
-              <input type="range" min="0.75" max="1.5" step="0.25" value="1" data-rate />
-            </label>
-          </div>
-
-          <div class="meters">
-            <div class="meter-row">
-              <div class="vad-head">
-                <span>原音输入电平</span>
-                <b data-source-db>-90 dB</b>
+            <div class="mix-group">
+              <div class="group-head">
+                <span>混音监听策略</span>
+                <span class="duck-pill" data-duck-badge hidden>原声闪避中</span>
               </div>
-              <div class="meter"><i data-source-level></i></div>
-            </div>
-            <div class="meter-row">
-              <div class="vad-head">
-                <span>译音输出电平</span>
-                <b data-translated-db>-90 dB</b>
+              <div class="segmented" data-mix-mode>
+                <button type="button" data-mode="duck" class="active">同传闪避</button>
+                <button type="button" data-mode="translated">仅听译音</button>
+                <button type="button" data-mode="balanced">双轨原声</button>
               </div>
-              <div class="meter"><i data-translated-level data-kind="translated"></i></div>
+            </div>
+
+            <div class="faders">
+              <div class="fader-row">
+                <div class="fader-top">
+                  <span>原声音轨</span>
+                  <div class="fader-nums">
+                    <span class="db-num" data-source-db>-90 dB</span>
+                    <b data-source-vol-value>85%</b>
+                  </div>
+                </div>
+                <input type="range" min="0" max="100" step="5" value="85" data-source-vol aria-label="原声音量" />
+                <div class="meter-track"><i data-source-level></i></div>
+              </div>
+
+              <div class="fader-row">
+                <div class="fader-top">
+                  <span>译音配音</span>
+                  <div class="fader-nums">
+                    <span class="db-num" data-translated-db>-90 dB</span>
+                    <b data-translated-vol-value>100%</b>
+                  </div>
+                </div>
+                <input type="range" min="0" max="150" step="5" value="100" data-translated-vol aria-label="译音音量" />
+                <div class="meter-track"><i data-translated-level data-kind="live"></i></div>
+              </div>
+
+              <div class="rate-row">
+                <span>播放倍速</span>
+                <input type="range" min="0.75" max="1.5" step="0.25" value="1" data-rate aria-label="播放倍速" />
+                <b data-rate-value>1.0×</b>
+              </div>
+            </div>
+
+            <div class="telemetry-grid">
+              <div class="metric-cell">
+                <span>播放进度</span>
+                <b data-stat-played>0.0s</b>
+              </div>
+              <div class="metric-cell">
+                <span>首音起译</span>
+                <b data-stat-latency>—</b>
+              </div>
+              <div class="metric-cell">
+                <span>译音时长</span>
+                <b data-stat-tts-sec>0.0s</b>
+              </div>
+              <div class="metric-cell">
+                <span>已上行</span>
+                <b data-stat-sent>0.0s</b>
+              </div>
+            </div>
+
+            <div class="stream-counters">
+              <span>上行帧 <b data-stat-frames>0</b></span>
+              <span>下行音频块 <b data-stat-chunks>0</b></span>
             </div>
           </div>
 
-          <div class="stats">
-            <div class="stat"><label>播放进度</label><b data-stat-played>0.0s</b></div>
-            <div class="stat"><label>已上行</label><b data-stat-sent>0.0s</b></div>
-            <div class="stat"><label>首音起译延迟</label><b data-stat-latency>—</b></div>
-            <div class="stat"><label>译音有效时长</label><b data-stat-tts-sec>0.0s</b></div>
-            <div class="stat"><label>上行帧</label><b data-stat-frames>0</b></div>
-            <div class="stat"><label>下行音频块</label><b data-stat-chunks>0</b></div>
+          <div class="timeline-card">
+            <div class="timeline-head">
+              <span>双语对照纪要</span>
+              <span class="seg-count" data-seg-count>0 段</span>
+            </div>
+            <div class="timeline-empty" data-timeline-empty>
+              <div class="empty-route" data-empty-route>English → 简体中文 · 24 kHz 实时合成</div>
+              <p>播放开始后，已完成的双语对话片段将按时间轴自动归档于此，便于回看与核对。</p>
+            </div>
+            <ol class="segments" data-segments hidden></ol>
           </div>
         </aside>
       </main>
-
-      <footer class="player">
-        <button class="ghost" data-action="toggle-mini" type="button" aria-label="播放/暂停">▶</button>
-        <span class="time" data-time>0:00</span>
-        <div class="progress-bar" data-progress-bar title="点击进度条跳转">
-          <div class="progress-buffered" data-progress-buffered></div>
-          <div class="progress-played" data-progress-played></div>
-        </div>
-        <span class="time" data-duration>0:00</span>
-      </footer>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>

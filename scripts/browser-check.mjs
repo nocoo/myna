@@ -79,13 +79,12 @@ const snapshot = () =>
   evaluate(`JSON.stringify({
     conn: document.querySelector('[data-conn]').textContent,
     title: document.querySelector('[data-video-title]').textContent,
+    targetLang: document.querySelector('[data-target-lang]').value,
+    posterHidden: document.querySelector('[data-video-poster]').hidden,
     readyState: document.querySelector('[data-video]').readyState,
     played: parseFloat(document.querySelector('[data-stat-played]').textContent),
-    sent: parseFloat(document.querySelector('[data-stat-sent]').textContent),
-    latency: document.querySelector('[data-stat-latency]').textContent,
     ttsSec: parseFloat(document.querySelector('[data-stat-tts-sec]').textContent),
     frames: Number(document.querySelector('[data-stat-frames]').textContent),
-    chunks: Number(document.querySelector('[data-stat-chunks]').textContent),
     src: document.querySelector('[data-live-source]').innerText.trim(),
     dst: document.querySelector('[data-live-translated]').innerText.trim(),
   })`).then(JSON.parse)
@@ -95,44 +94,43 @@ try {
   await send('Page.enable')
   await sleep(1800)
 
-  const presets = await evaluate(`document.querySelectorAll('[data-preset] option').length`)
-  if (!presets) throw new Error('No YouTube preset options rendered')
+  const presets = await evaluate(`document.querySelectorAll('[data-preset-id]').length`)
+  if (presets < 5) throw new Error(`Expected >= 5 preset cards, got ${presets}`)
   const initial = await snapshot()
-  console.log('Initial video:', initial.title, '| presets:', presets)
+  console.log('Initial:', initial.title, '| lang:', initial.targetLang, '| posterVisible:', !initial.posterHidden)
+  if (!initial.title.includes('黄仁勋') || initial.targetLang !== 'zh-CN' || initial.posterHidden) {
+    throw new Error(`Initial state mismatch: ${JSON.stringify(initial)}`)
+  }
 
-  await evaluate(`document.querySelector('[data-action="toggle"]').click()`)
+  await evaluate(`document.querySelector('[data-action="hero-play"]').click()`)
 
   let s1
   for (let i = 0; i < 8; i++) {
     await sleep(2000)
     s1 = await snapshot()
     console.log(
-      `[en ${(i + 1) * 2}s] ${s1.conn} | rs=${s1.readyState} played=${s1.played}s frames=${s1.frames} tts=${s1.ttsSec}s | dst=${s1.dst.slice(0, 60)}`,
+      `[zh-CN ${(i + 1) * 2}s] ${s1.conn} | rs=${s1.readyState} played=${s1.played}s frames=${s1.frames} tts=${s1.ttsSec}s | dst=${s1.dst.slice(0, 50)}`,
     )
   }
 
   if (s1.readyState < 2 || s1.played < 5 || s1.frames < 40 || s1.ttsSec <= 0 || !s1.src || !s1.dst) {
-    throw new Error(`YouTube zh->en assertion failed: ${JSON.stringify(s1)}`)
+    throw new Error(`Jensen Huang hearing zh-CN assertion failed: ${JSON.stringify(s1)}`)
   }
 
-  console.log('Loading second YouTube URL (https://youtu.be/Ea6ajW5hcCY) while keeping flow...')
-  await evaluate(`
-    const inp = document.querySelector('[data-yt-input]');
-    inp.value = 'https://youtu.be/Ea6ajW5hcCY';
-    document.querySelector('[data-action="load-yt"]').click();
-  `)
+  console.log('Clicking preset card KRk_QW2vnlo (zh -> en)...')
+  await evaluate(`document.querySelector('[data-preset-id="KRk_QW2vnlo"]').click()`)
 
   let s2
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 8; i++) {
     await sleep(2000)
     s2 = await snapshot()
     console.log(
-      `[yt2 ${(i + 1) * 2}s] ${s2.conn} | rs=${s2.readyState} played=${s2.played}s frames=${s2.frames} tts=${s2.ttsSec}s | title=${s2.title.slice(0, 32)} | dst=${s2.dst.slice(0, 50)}`,
+      `[en ${(i + 1) * 2}s] ${s2.conn} | lang=${s2.targetLang} rs=${s2.readyState} played=${s2.played}s frames=${s2.frames} tts=${s2.ttsSec}s | dst=${s2.dst.slice(0, 50)}`,
     )
   }
 
-  if (s2.readyState < 2 || s2.played < 4 || s2.frames < 30 || s2.ttsSec <= 0 || errors.length > 0) {
-    throw new Error(`YouTube second URL assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
+  if (s2.targetLang !== 'en' || s2.readyState < 2 || s2.played < 4 || s2.frames < 30 || s2.ttsSec <= 0 || errors.length > 0) {
+    throw new Error(`Preset switch assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
   }
 
   console.log('browser-check PASSED')

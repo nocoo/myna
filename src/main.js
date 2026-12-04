@@ -8,10 +8,16 @@ vm.subscribe((snap) => renderView(snap))
 
 el.toggle.addEventListener('click', () => vm.toggle())
 el.mini.addEventListener('click', () => vm.toggle())
+el.heroPlay.addEventListener('click', () => vm.toggle())
 el.restart.addEventListener('click', () => vm.restart())
 
 el.presetPicker.addEventListener('change', () => {
   if (el.presetPicker.value) vm.selectPreset(el.presetPicker.value)
+})
+
+el.presetStrip.addEventListener('click', (ev) => {
+  const card = ev.target.closest('[data-preset-id]')
+  if (card?.dataset.presetId) vm.selectPreset(card.dataset.presetId)
 })
 
 el.ytForm.addEventListener('submit', (ev) => {

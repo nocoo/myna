@@ -4,13 +4,15 @@ import WebSocket from 'ws'
 
 const BASE_HTTP = process.argv[2] ?? 'http://localhost:5200'
 const BASE_WS = BASE_HTTP.replace(/^http/, 'ws') + '/gemini/live'
-const TEST_VIDEO = 'https://www.youtube.com/watch?v=KRk_QW2vnlo'
+const TEST_VIDEO = 'https://www.youtube.com/watch?v=oFK5wiVn1oI'
 
 const cfg = await fetch(`${BASE_HTTP}/api/config`).then((r) => r.json())
 if (!cfg.ready) throw new Error(`API key not configured (keySource=${cfg.keySource})`)
 
 const { presets } = await fetch(`${BASE_HTTP}/api/youtube/presets`).then((r) => r.json())
-if (!presets?.length) throw new Error('No YouTube presets returned')
+if (!presets?.length || presets[0].videoId !== 'oFK5wiVn1oI') {
+  throw new Error(`Unexpected default preset: ${JSON.stringify(presets?.[0])}`)
+}
 
 const info = await fetch(`${BASE_HTTP}/api/youtube/info?url=${encodeURIComponent(TEST_VIDEO)}`).then((r) => r.json())
 if (!info.streamUrl) throw new Error(`Failed to resolve YouTube info: ${JSON.stringify(info)}`)
@@ -63,7 +65,7 @@ await new Promise((resolve, reject) => {
           model: 'models/gemini-4-live-translate',
           generationConfig: {
             responseModalities: ['AUDIO'],
-            translationConfig: { targetLanguageCode: 'en', echoTargetLanguage: false },
+            translationConfig: { targetLanguageCode: 'zh-CN', echoTargetLanguage: false },
           },
           inputAudioTranscription: {},
           outputAudioTranscription: {},

@@ -20,7 +20,7 @@ export class TranslatorViewModel {
   #currentVideo = null
   #loadingVideo = false
 
-  #targetLanguage = 'en'
+  #targetLanguage = 'zh-CN'
   #manualLanguageLocked = false
   #model = 'gemini-4-live-translate'
 
@@ -134,7 +134,7 @@ export class TranslatorViewModel {
       translatedAudioSec: this.#translatedAudioSec,
       uplinkFrames: this.#uplinkFrames,
       downlinkChunks: this.#downlinkChunks,
-      speechReceiving: performance.now() - this.#lastSpeechAt < 900,
+      speechReceiving: this.#lastSpeechAt > 0 && performance.now() - this.#lastSpeechAt < 900,
       sourceDb: levels.sourceDb,
       translatedDb: levels.translatedDb,
       isDucking: levels.isDucking,
@@ -332,8 +332,8 @@ export class TranslatorViewModel {
         : ''
 
       if (!this.#manualLanguageLocked) {
-        if (data.lang === 'en' && this.#targetLanguage === 'en') this.#targetLanguage = 'zh-CN'
-        else if (data.lang === 'zh' && this.#targetLanguage === 'zh-CN') this.#targetLanguage = 'en'
+        if (data.lang === 'en') this.#targetLanguage = 'zh-CN'
+        else if (data.lang === 'zh') this.#targetLanguage = 'en'
       }
 
       this.#audio.loadStream(data.streamUrl)

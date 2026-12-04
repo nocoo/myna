@@ -16,28 +16,39 @@ const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/
 
 export const YOUTUBE_PRESETS = [
   {
+    videoId: 'oFK5wiVn1oI',
+    lang: 'en',
+    tag: '国会质询 · 12.03',
+    channel: 'Forbes Breaking News',
+    title: '黄仁勋参议院听证：参议员当面激烈质询（完整交锋）',
+  },
+  {
+    videoId: '-gD7V4V5M4c',
+    lang: 'en',
+    tag: '听证集锦 · 12.03',
+    channel: 'Guardian News',
+    title: '黄仁勋美国参议院听证会：全场交锋高能片段',
+  },
+  {
+    videoId: '8DWVJOgK5G0',
+    lang: 'en',
+    tag: '听证现场 · 12.03',
+    channel: 'Forbes Breaking News',
+    title: '黄仁勋参议院作证：回应国家安全关键追问',
+  },
+  {
     videoId: 'KRk_QW2vnlo',
     lang: 'zh',
+    tag: '中文演讲',
     channel: '跟李沐学AI',
-    title: '李沐：GPT时代AI怎么学？动手学就是了！',
+    title: '李沐：GPT 时代 AI 怎么学？动手学就是了！',
   },
   {
     videoId: 'Ea6ajW5hcCY',
     lang: 'en',
-    channel: 'The Wall Street Journal',
-    title: 'Demis Hassabis on Why He Sold DeepMind to Google',
-  },
-  {
-    videoId: 'qMAg8_yf9zA',
-    lang: 'en',
-    channel: 'The Tonight Show',
-    title: 'Sam Altman on AI & Technology in Society',
-  },
-  {
-    videoId: 'zjkBMFhNj_g',
-    lang: 'en',
-    channel: 'Andrej Karpathy',
-    title: 'Intro to Large Language Models',
+    tag: '深度访谈',
+    channel: 'Wall Street Journal',
+    title: 'Demis Hassabis 专访：DeepMind 与 AGI 路线',
   },
 ]
 
@@ -198,6 +209,7 @@ export async function fetchYoutubeInfo(videoId) {
   const preset = YOUTUBE_PRESETS.find((p) => p.videoId === videoId)
   const watchUrl = `https://www.youtube.com/watch?v=${videoId}`
   let title = preset?.title ?? `YouTube (${videoId})`
+  let subtitle = ''
   let channel = preset?.channel ?? 'YouTube'
   let thumbnailUrl = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
 
@@ -208,7 +220,11 @@ export async function fetchYoutubeInfo(videoId) {
     )
     if (res.ok) {
       const data = await res.json()
-      title = data.title || title
+      if (preset) {
+        subtitle = data.title || ''
+      } else {
+        title = data.title || title
+      }
       channel = data.author_name || channel
       thumbnailUrl = data.thumbnail_url || thumbnailUrl
     }
@@ -219,6 +235,8 @@ export async function fetchYoutubeInfo(videoId) {
   return {
     videoId,
     title,
+    subtitle,
+    tag: preset?.tag ?? 'YouTube 视频',
     channel,
     thumbnailUrl,
     watchUrl,

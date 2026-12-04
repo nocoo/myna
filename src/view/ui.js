@@ -4,11 +4,19 @@ export const el = {
   statusDot: $('[data-status-dot]'),
   conn: $('[data-conn]'),
   presetPicker: $('[data-preset]'),
+  presetStrip: $('[data-preset-strip]'),
   ytForm: $('[data-yt-form]'),
   ytInput: $('[data-yt-input]'),
   targetLang: $('[data-target-lang]'),
   modelPicker: $('[data-model]'),
   video: $('[data-video]'),
+  videoPoster: $('[data-video-poster]'),
+  posterImg: $('[data-poster-img]'),
+  posterTitle: $('[data-poster-title]'),
+  posterSub: $('[data-poster-sub]'),
+  posterChannel: $('[data-poster-channel]'),
+  videoTag: $('[data-video-tag]'),
+  heroPlay: $('[data-action="hero-play"]'),
   videoTitle: $('[data-video-title]'),
   videoChannel: $('[data-video-channel]'),
   videoLink: $('[data-video-link]'),
@@ -18,10 +26,14 @@ export const el = {
   translatedLabel: $('[data-translated-label]'),
   sourceBadge: $('[data-source-badge]'),
   translatedBadge: $('[data-translated-badge]'),
+  timelineEmpty: $('[data-timeline-empty]'),
+  emptyRoute: $('[data-empty-route]'),
   segments: $('[data-segments]'),
   segCount: $('[data-seg-count]'),
   toggle: $('[data-action="toggle"]'),
   mini: $('[data-action="toggle-mini"]'),
+  miniPlayIcon: $('[data-mini-play]'),
+  miniPauseIcon: $('[data-mini-pause]'),
   restart: $('[data-action="restart"]'),
   mixButtons: [...document.querySelectorAll('[data-mix-mode] button')],
   duckBadge: $('[data-duck-badge]'),
@@ -49,14 +61,14 @@ export const el = {
 }
 
 const PHASE_MAP = {
-  idle: ['YouTube 就绪', 'idle'],
+  idle: ['就绪', 'idle'],
   connecting: ['连接中…', 'busy'],
-  ready: ['会话已就绪', 'ok'],
-  streaming: ['YouTube 实时同传中', 'live'],
+  ready: ['会话就绪', 'ok'],
+  streaming: ['实时同传中', 'live'],
   paused: ['已暂停', 'busy'],
-  stopping: ['收尾最后译音…', 'busy'],
+  stopping: ['收尾译音…', 'busy'],
   done: ['播放完成', 'ok'],
-  closed: ['连接已关闭', 'idle'],
+  closed: ['连接关闭', 'idle'],
   error: ['连接异常', 'error'],
 }
 
@@ -82,17 +94,27 @@ export function renderView(state) {
   const presetsKey = `${state.presets.map((p) => p.videoId).join('|')}@${state.selectedPresetId}`
   if (presetsKey !== renderedPresetsKey) {
     renderedPresetsKey = presetsKey
-    const customOpt = !state.selectedPresetId && state.currentVideo
-      ? `<option value="" selected>自定义 · ${esc(state.currentVideo.title)}</option>`
-      : ''
-    el.presetPicker.innerHTML =
-      customOpt +
-      state.presets
-        .map((p) => {
-          const tag = p.lang === 'zh' ? '中文' : 'EN'
-          return `<option value="${esc(p.videoId)}"${p.videoId === state.selectedPresetId ? ' selected' : ''}>${tag} · ${esc(p.title)}</option>`
-        })
-        .join('')
+    el.presetPicker.innerHTML = state.presets
+      .map(
+        (p) =>
+          `<option value="${esc(p.videoId)}"${p.videoId === state.selectedPresetId ? ' selected' : ''}>${esc(p.title)}</option>`,
+      )
+      .join('')
+
+    el.presetStrip.innerHTML = state.presets
+      .map((p) => {
+        const active = p.videoId === state.selectedPresetId ? ' active' : ''
+        const langBadge = p.lang === 'zh' ? '中文' : 'EN'
+        const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`
+        return (
+          `<button type="button" class="preset-card${active}" data-preset-id="${esc(p.videoId)}">` +
+          `<div class="preset-thumb"><img src="${thumb}" alt="" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
+          `<span class="preset-title">${esc(p.title)}</span>` +
+          `<span class="preset-meta">${esc(p.tag || p.channel)}</span>` +
+          `</button>`
+        )
+      })
+      .join('')
   }
 
   if (document.activeElement !== el.ytInput && state.youtubeInput && el.ytInput.value !== state.youtubeInput) {
@@ -103,10 +125,17 @@ export function renderView(state) {
     el.videoTitle.textContent = state.currentVideo.title
     el.videoChannel.textContent = state.currentVideo.channel
     el.videoLink.href = state.currentVideo.watchUrl
-    if (el.video.poster !== state.currentVideo.thumbnailUrl) {
-      el.video.poster = state.currentVideo.thumbnailUrl
+    el.posterTitle.textContent = state.currentVideo.title
+    el.posterSub.textContent = state.currentVideo.subtitle || ''
+    el.posterChannel.textContent = state.currentVideo.channel
+    el.videoTag.textContent = state.currentVideo.tag || 'YouTube 视频'
+    if (el.posterImg.getAttribute('src') !== state.currentVideo.thumbnailUrl) {
+      el.posterImg.src = state.currentVideo.thumbnailUrl
     }
   }
+
+  const showPoster = !state.playing && state.position < 0.05 && state.videoReadyState < 2
+  el.videoPoster.hidden = !showPoster
 
   const langKey = `${state.languages.map((l) => l.code).join('|')}@${state.targetLanguage}`
   if (langKey !== renderedLangKey) {
@@ -122,29 +151,38 @@ export function renderView(state) {
   if (el.modelPicker.value !== state.model) el.modelPicker.value = state.model
 
   const langObj = state.languages.find((l) => l.code === state.targetLanguage)
-  el.translatedLabel.textContent = `目标语音输出 · ${langObj ? langObj.label : state.targetLanguage}`
+  const langLabel = langObj ? langObj.label : state.targetLanguage
+  el.translatedLabel.textContent = `同传输出 · ${langLabel}`
+  const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
+  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 24 kHz PCM`
 
-  el.sourceBadge.textContent = state.playing ? 'YouTube 播放中' : '待机'
+  el.sourceBadge.textContent = state.playing ? '原音播放中' : '待机'
   el.sourceBadge.dataset.active = state.playing ? '1' : '0'
-  el.translatedBadge.textContent = state.speechReceiving ? '正在配音输出' : state.playing ? '同传监听中' : '等待语音'
+  el.translatedBadge.textContent = state.speechReceiving
+    ? '正在配音'
+    : state.playing
+      ? '同传监听中'
+      : '等待语音'
   el.translatedBadge.dataset.active = state.speechReceiving ? '1' : '0'
   el.translatedCard.dataset.speaking = state.speechReceiving ? '1' : '0'
 
   el.liveSource.innerHTML = state.sourceLive
     ? `<span>${esc(state.sourceLive)}</span><span class="caret"></span>`
-    : '<span class="empty">点击「开始同传播放」后，一边播放 YouTube 视频，一边实时收听目标语言配音…</span>'
+    : '<span class="empty">等待视频播放并采集原声音频…</span>'
 
   el.liveTranslated.innerHTML = state.translatedLive
     ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
-    : '<span class="empty">正在等待目标语言语音流…</span>'
+    : '<span class="empty">点击「开始同传播放」后，实时译文与目标语言配音将在此同步呈现…</span>'
 
   if (state.segments.length !== renderedSegCount) {
     renderedSegCount = state.segments.length
     el.segCount.textContent = `${state.segments.length} 段`
+    el.timelineEmpty.hidden = state.segments.length > 0
+    el.segments.hidden = state.segments.length === 0
     el.segments.innerHTML = state.segments
       .map(
         (seg) =>
-          `<li><span class="seg-time">${seg.start.toFixed(1)}–${seg.end.toFixed(1)}s</span>` +
+          `<li><span class="seg-time">${fmtTime(seg.start)} – ${fmtTime(seg.end)}</span>` +
           `<span class="seg-src">${esc(seg.sourceText || '—')}</span>` +
           `<span class="seg-dst">${esc(seg.translatedText || '—')}</span></li>`,
       )
@@ -152,8 +190,9 @@ export function renderView(state) {
     el.segments.scrollTop = el.segments.scrollHeight
   }
 
-  el.toggle.textContent = state.playing ? '暂停' : state.hasSession ? '继续同传' : '开始同传播放'
-  el.mini.textContent = state.playing ? '❚❚' : '▶'
+  el.toggle.textContent = state.playing ? '暂停同传' : state.hasSession ? '继续同传' : '开始同传播放'
+  el.miniPlayIcon.hidden = state.playing
+  el.miniPauseIcon.hidden = !state.playing
 
   for (const btn of el.mixButtons) {
     btn.classList.toggle('active', btn.dataset.mode === state.mixMode)

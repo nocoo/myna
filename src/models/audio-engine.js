@@ -68,6 +68,7 @@ export class DualStreamAudioEngine {
   #translatedVolume = 1.0
   #isDucking = false
   #rate = 1.0
+  #pendingStreamUrl = ''
 
   constructor(videoEl) {
     this.#video = videoEl
@@ -164,13 +165,18 @@ export class DualStreamAudioEngine {
 
   loadStream(streamUrl) {
     this.pause()
-    this.#video.src = streamUrl
+    this.#pendingStreamUrl = streamUrl
+    this.#video.removeAttribute('src')
     this.#video.load()
     this.#video.playbackRate = this.#rate
   }
 
   async play(rate = this.#rate) {
     await this.ensureGraph()
+    if (this.#pendingStreamUrl && !this.#video.getAttribute('src')) {
+      this.#video.src = this.#pendingStreamUrl
+      this.#video.load()
+    }
     this.#rate = rate
     this.#video.playbackRate = rate
     await this.#video.play()
