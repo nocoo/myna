@@ -2,6 +2,7 @@ import { DualStreamAudioEngine } from '../models/audio-engine.js'
 import { GeminiLiveClient, TARGET_LANGUAGES } from '../models/gemini-live-client.js'
 
 const SENTENCE_END_RE = /[。？！.?!]\s*$/
+const HUD_HOLD_MS = 3500
 
 function appendTranscript(prev, chunk) {
   if (!chunk) return prev
@@ -42,6 +43,9 @@ export class TranslatorViewModel {
 
   #sourceLive = ''
   #translatedLive = ''
+  #hudHoldSource = ''
+  #hudHoldTranslated = ''
+  #hudHoldUntil = 0
   #segmentStartSec = 0
   #segments = []
 
@@ -82,7 +86,7 @@ export class TranslatorViewModel {
     })
 
     this.#videoEl.addEventListener('error', () => {
-      if (!this.#videoEl.src) return
+      if (!this.#videoEl.getAttribute('src')) return
       this.#closeSession()
       cancelAnimationFrame(this.#raf)
       this.#raf = 0
@@ -106,6 +110,11 @@ export class TranslatorViewModel {
     const duration = this.#audio.duration
     const position = this.#audio.position
     const bufferedEnd = this.#audio.bufferedEnd
+    const now = performance.now()
+    const holdActive = now < this.#hudHoldUntil
+
+    const hudTranslatedText = this.#translatedLive || (holdActive ? this.#hudHoldTranslated : '')
+    const hudSourceText = this.#sourceLive || (holdActive ? this.#hudHoldSource : '')
 
     return {
       config: this.#config,
@@ -134,12 +143,15 @@ export class TranslatorViewModel {
       translatedAudioSec: this.#translatedAudioSec,
       uplinkFrames: this.#uplinkFrames,
       downlinkChunks: this.#downlinkChunks,
-      speechReceiving: this.#lastSpeechAt > 0 && performance.now() - this.#lastSpeechAt < 900,
+      underruns: this.#audio.underruns,
+      speechReceiving: this.#lastSpeechAt > 0 && now - this.#lastSpeechAt < 900,
       sourceDb: levels.sourceDb,
       translatedDb: levels.translatedDb,
       isDucking: levels.isDucking,
       sourceLive: this.#sourceLive,
       translatedLive: this.#translatedLive,
+      hudSourceText,
+      hudTranslatedText,
       segments: this.#segments,
     }
   }
@@ -186,6 +198,9 @@ export class TranslatorViewModel {
     this.#lastSpeechAt = 0
     this.#sourceLive = ''
     this.#translatedLive = ''
+    this.#hudHoldSource = ''
+    this.#hudHoldTranslated = ''
+    this.#hudHoldUntil = 0
     this.#segmentStartSec = 0
     this.#segments = []
   }
@@ -194,6 +209,11 @@ export class TranslatorViewModel {
     const src = this.#sourceLive.trim()
     const dst = this.#translatedLive.trim()
     if (!src && !dst) return
+
+    this.#hudHoldSource = src
+    this.#hudHoldTranslated = dst
+    this.#hudHoldUntil = performance.now() + HUD_HOLD_MS
+
     this.#segments = [
       ...this.#segments,
       {
@@ -306,6 +326,16 @@ export class TranslatorViewModel {
     this.#setPhase('done')
   }
 
+  async restart() {
+    cancelAnimationFrame(this.#raf)
+    this.#raf = 0
+    this.#closeSession()
+    this.#audio.pause()
+    this.#audio.seekTo(0)
+    this.#resetTelemetryAndTranscripts()
+    await this.start()
+  }
+
   async loadYoutubeUrl(rawInput, { autoPlay = false } = {}) {
     const input = String(rawInput ?? '').trim()
     if (!input) return
@@ -335,6 +365,10 @@ export class TranslatorViewModel {
         if (data.lang === 'en') this.#targetLanguage = 'zh-CN'
         else if (data.lang === 'zh') this.#targetLanguage = 'en'
       }
+
+      this.#hudHoldSource = ''
+      this.#hudHoldTranslated = ''
+      this.#hudHoldUntil = 0
 
       this.#audio.loadStream(data.streamUrl)
       this.#loadingVideo = false
@@ -405,16 +439,6 @@ export class TranslatorViewModel {
     } else {
       await this.start()
     }
-  }
-
-  async restart() {
-    cancelAnimationFrame(this.#raf)
-    this.#raf = 0
-    this.#closeSession()
-    this.#audio.pause()
-    this.#audio.seekTo(0)
-    this.#resetTelemetryAndTranscripts()
-    await this.start()
   }
 
   async setTargetLanguage(code) {

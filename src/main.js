@@ -32,11 +32,14 @@ for (const btn of el.mixButtons) {
   btn.addEventListener('click', () => vm.setMixMode(btn.dataset.mode))
 }
 
+for (const btn of el.rateButtons) {
+  btn.addEventListener('click', () => vm.setRate(Number(btn.dataset.rateVal)))
+}
+
 el.sourceVol.addEventListener('input', () => vm.setSourceVolume(Number(el.sourceVol.value) / 100))
 el.translatedVol.addEventListener('input', () =>
   vm.setTranslatedVolume(Number(el.translatedVol.value) / 100),
 )
-el.rate.addEventListener('input', () => vm.setRate(Number(el.rate.value)))
 
 el.progressBar.addEventListener('click', (ev) => {
   const rect = el.progressBar.getBoundingClientRect()

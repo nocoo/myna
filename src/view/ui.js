@@ -17,12 +17,16 @@ export const el = {
   posterChannel: $('[data-poster-channel]'),
   videoTag: $('[data-video-tag]'),
   heroPlay: $('[data-action="hero-play"]'),
+  videoHud: $('[data-video-hud]'),
+  hudSource: $('[data-hud-source]'),
+  hudTranslated: $('[data-hud-translated]'),
   videoTitle: $('[data-video-title]'),
   videoChannel: $('[data-video-channel]'),
   videoLink: $('[data-video-link]'),
+  streamScroll: $('[data-stream-scroll]'),
+  liveTurn: $('[data-translated-card]'),
   liveSource: $('[data-live-source]'),
   liveTranslated: $('[data-live-translated]'),
-  translatedCard: $('[data-translated-card]'),
   translatedLabel: $('[data-translated-label]'),
   sourceBadge: $('[data-source-badge]'),
   translatedBadge: $('[data-translated-badge]'),
@@ -36,13 +40,12 @@ export const el = {
   miniPauseIcon: $('[data-mini-pause]'),
   restart: $('[data-action="restart"]'),
   mixButtons: [...document.querySelectorAll('[data-mix-mode] button')],
+  rateButtons: [...document.querySelectorAll('[data-rate-pills] button')],
   duckBadge: $('[data-duck-badge]'),
   sourceVol: $('[data-source-vol]'),
   sourceVolVal: $('[data-source-vol-value]'),
   translatedVol: $('[data-translated-vol]'),
   translatedVolVal: $('[data-translated-vol-value]'),
-  rate: $('[data-rate]'),
-  rateVal: $('[data-rate-value]'),
   sourceDb: $('[data-source-db]'),
   sourceLevel: $('[data-source-level]'),
   translatedDb: $('[data-translated-db]'),
@@ -84,6 +87,16 @@ function dbToPct(db) {
 let renderedPresetsKey = ''
 let renderedLangKey = ''
 let renderedSegCount = -1
+let prevStreamTextKey = ''
+
+function scrollStreamToBottomIfPinned() {
+  const box = el.streamScroll
+  if (!box) return
+  const dist = box.scrollHeight - box.scrollTop - box.clientHeight
+  if (dist < 140) {
+    box.scrollTop = box.scrollHeight
+  }
+}
 
 export function renderView(state) {
   const [label, kind] = PHASE_MAP[state.phase] ?? PHASE_MAP.idle
@@ -137,6 +150,15 @@ export function renderView(state) {
   const showPoster = !state.playing && state.position < 0.05 && state.videoReadyState < 2
   el.videoPoster.hidden = !showPoster
 
+  // In-video persistent subtitle overlay (holds finished sentence for 3.5s)
+  const hasHud = !showPoster && Boolean(state.hudTranslatedText || state.hudSourceText)
+  el.videoHud.hidden = !hasHud
+  if (hasHud) {
+    el.hudSource.hidden = !state.hudSourceText
+    el.hudSource.textContent = state.hudSourceText
+    el.hudTranslated.textContent = state.hudTranslatedText || '…'
+  }
+
   const langKey = `${state.languages.map((l) => l.code).join('|')}@${state.targetLanguage}`
   if (langKey !== renderedLangKey) {
     renderedLangKey = langKey
@@ -152,33 +174,29 @@ export function renderView(state) {
 
   const langObj = state.languages.find((l) => l.code === state.targetLanguage)
   const langLabel = langObj ? langObj.label : state.targetLanguage
-  el.translatedLabel.textContent = `同传输出 · ${langLabel}`
+  el.translatedLabel.textContent = langLabel
   const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
-  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 24 kHz PCM`
+  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 24 kHz 连续环形缓冲`
 
-  el.sourceBadge.textContent = state.playing ? '原音播放中' : '待机'
-  el.sourceBadge.dataset.active = state.playing ? '1' : '0'
+  el.sourceBadge.textContent = state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落'
   el.translatedBadge.textContent = state.speechReceiving
     ? '正在配音'
     : state.playing
-      ? '同传监听中'
+      ? '监听中'
       : '等待语音'
   el.translatedBadge.dataset.active = state.speechReceiving ? '1' : '0'
-  el.translatedCard.dataset.speaking = state.speechReceiving ? '1' : '0'
+  el.liveTurn.dataset.speaking = state.speechReceiving ? '1' : '0'
 
-  el.liveSource.innerHTML = state.sourceLive
-    ? `<span>${esc(state.sourceLive)}</span><span class="caret"></span>`
-    : '<span class="empty">等待视频播放并采集原声音频…</span>'
+  const hasLiveTurn = Boolean(state.sourceLive || state.translatedLive)
+  const hasAnyContent = state.segments.length > 0 || hasLiveTurn
 
-  el.liveTranslated.innerHTML = state.translatedLive
-    ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
-    : '<span class="empty">点击「开始同传播放」后，实时译文与目标语言配音将在此同步呈现…</span>'
+  el.timelineEmpty.hidden = hasAnyContent
+  el.segments.hidden = state.segments.length === 0
+  el.liveTurn.hidden = !hasLiveTurn
 
   if (state.segments.length !== renderedSegCount) {
     renderedSegCount = state.segments.length
     el.segCount.textContent = `${state.segments.length} 段`
-    el.timelineEmpty.hidden = state.segments.length > 0
-    el.segments.hidden = state.segments.length === 0
     el.segments.innerHTML = state.segments
       .map(
         (seg) =>
@@ -187,7 +205,19 @@ export function renderView(state) {
           `<span class="seg-dst">${esc(seg.translatedText || '—')}</span></li>`,
       )
       .join('')
-    el.segments.scrollTop = el.segments.scrollHeight
+  }
+
+  if (hasLiveTurn) {
+    el.liveSource.textContent = state.sourceLive || '…'
+    el.liveTranslated.innerHTML = state.translatedLive
+      ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
+      : '<span class="caret"></span>'
+  }
+
+  const streamKey = `${state.segments.length}|${state.sourceLive.length}|${state.translatedLive.length}`
+  if (streamKey !== prevStreamTextKey) {
+    prevStreamTextKey = streamKey
+    scrollStreamToBottomIfPinned()
   }
 
   el.toggle.textContent = state.playing ? '暂停同传' : state.hasSession ? '继续同传' : '开始同传播放'
@@ -197,15 +227,17 @@ export function renderView(state) {
   for (const btn of el.mixButtons) {
     btn.classList.toggle('active', btn.dataset.mode === state.mixMode)
   }
+  for (const btn of el.rateButtons) {
+    btn.classList.toggle('active', Number(btn.dataset.rateVal) === state.rate)
+  }
   el.duckBadge.hidden = !state.isDucking
 
   el.sourceVolVal.textContent = `${Math.round(state.sourceVolume * 100)}%`
   el.translatedVolVal.textContent = `${Math.round(state.translatedVolume * 100)}%`
-  el.rateVal.textContent = `${state.rate.toFixed(2).replace(/0$/, '')}×`
 
-  el.sourceDb.textContent = `${state.sourceDb.toFixed(0)} dB`
+  el.sourceDb.textContent = `${state.sourceDb.toFixed(0)}dB`
   el.sourceLevel.style.width = `${dbToPct(state.sourceDb).toFixed(1)}%`
-  el.translatedDb.textContent = `${state.translatedDb.toFixed(0)} dB`
+  el.translatedDb.textContent = `${state.translatedDb.toFixed(0)}dB`
   el.translatedLevel.style.width = `${dbToPct(state.translatedDb).toFixed(1)}%`
 
   el.played.textContent = `${state.position.toFixed(1)}s`
