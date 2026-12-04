@@ -219,6 +219,8 @@ export class DualStreamAudioEngine {
   #translatedGain = null
   #analyser = null
   #analyserBuf = null
+  #translatedAnalyser = null
+  #translatedAnalyserBuf = null
   #captureWorklet = null
   #playerWorklet = null
   #silentSink = null
@@ -300,8 +302,12 @@ export class DualStreamAudioEngine {
     this.#translatedGain.gain.value = this.#translatedVolume
 
     this.#analyser = ctx.createAnalyser()
-    this.#analyser.fftSize = 1024
+    this.#analyser.fftSize = 256
     this.#analyserBuf = new Float32Array(this.#analyser.fftSize)
+
+    this.#translatedAnalyser = ctx.createAnalyser()
+    this.#translatedAnalyser.fftSize = 256
+    this.#translatedAnalyserBuf = new Float32Array(this.#translatedAnalyser.fftSize)
 
     await Promise.all([
       loadWorkletCode(ctx, CAPTURE_WORKLET_CODE),
@@ -347,7 +353,8 @@ export class DualStreamAudioEngine {
     capture.connect(this.#silentSink)
     this.#silentSink.connect(ctx.destination)
 
-    player.connect(this.#translatedGain)
+    player.connect(this.#translatedAnalyser)
+    this.#translatedAnalyser.connect(this.#translatedGain)
     this.#translatedGain.connect(ctx.destination)
     this.updateMix()
   }
@@ -476,8 +483,10 @@ export class DualStreamAudioEngine {
   sampleLevels() {
     this.updateMix()
     let sourceDb = -90
+    let sourceWave = null
     if (this.playing && this.#analyser && this.#analyserBuf) {
       this.#analyser.getFloatTimeDomainData(this.#analyserBuf)
+      sourceWave = this.#analyserBuf
       let sumSq = 0
       for (let i = 0; i < this.#analyserBuf.length; i++) {
         const v = this.#analyserBuf[i]
@@ -487,10 +496,18 @@ export class DualStreamAudioEngine {
       sourceDb = rms > 1e-5 ? Math.max(-90, 20 * Math.log10(rms)) : -90
     }
 
+    let translatedWave = null
+    if (this.#playerActive && this.#translatedAnalyser && this.#translatedAnalyserBuf) {
+      this.#translatedAnalyser.getFloatTimeDomainData(this.#translatedAnalyserBuf)
+      translatedWave = this.#translatedAnalyserBuf
+    }
+
     return {
       sourceDb,
       translatedDb: this.#playerActive ? this.#playerRmsDb : -90,
       isDucking: this.#isDucking,
+      sourceWave,
+      translatedWave,
     }
   }
 }

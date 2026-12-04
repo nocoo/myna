@@ -148,6 +148,8 @@ export class TranslatorViewModel {
       sourceDb: levels.sourceDb,
       translatedDb: levels.translatedDb,
       isDucking: levels.isDucking,
+      sourceWave: levels.sourceWave,
+      translatedWave: levels.translatedWave,
       sourceLive: this.#sourceLive,
       translatedLive: this.#translatedLive,
       hudSourceText,

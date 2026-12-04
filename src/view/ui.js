@@ -59,8 +59,7 @@ export const el = {
   time: $('[data-time]'),
   duration: $('[data-duration]'),
   progressBar: $('[data-progress-bar]'),
-  progressBuffered: $('[data-progress-buffered]'),
-  progressPlayed: $('[data-progress-played]'),
+  wave: $('[data-wave]'),
 }
 
 const PHASE_MAP = {
@@ -88,6 +87,86 @@ let renderedPresetsKey = ''
 let renderedLangKey = ''
 let renderedSegCount = -1
 let prevStreamTextKey = ''
+let cachedEnvelopeId = ''
+let cachedEnvelope = []
+
+function getWaveEnvelope(seedId, count) {
+  const key = `${seedId}:${count}`
+  if (key === cachedEnvelopeId) return cachedEnvelope
+  cachedEnvelopeId = key
+  let h = 2166136261
+  for (let i = 0; i < seedId.length; i++) {
+    h ^= seedId.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  const bars = []
+  for (let i = 0; i < count; i++) {
+    h ^= h << 13
+    h ^= h >>> 17
+    h ^= h << 5
+    const r = ((h >>> 0) % 1000) / 1000
+    const wave = 0.32 + 0.48 * Math.abs(Math.sin(i * 0.27 + r * 1.4)) + 0.2 * r
+    bars.push(Math.min(0.95, wave))
+  }
+  cachedEnvelope = bars
+  return bars
+}
+
+function drawWaveformScrubber(state) {
+  const canvas = el.wave
+  if (!canvas) return
+  const dpr = window.devicePixelRatio || 1
+  const cssW = canvas.clientWidth || 360
+  const cssH = canvas.clientHeight || 32
+  if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+    canvas.width = Math.round(cssW * dpr)
+    canvas.height = Math.round(cssH * dpr)
+  }
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, cssW, cssH)
+
+  const barGap = 4.5
+  const barW = 2
+  const count = Math.max(24, Math.floor(cssW / barGap))
+  const mid = cssH / 2
+  const seed = state.currentVideo?.videoId || 'default'
+  const env = getWaveEnvelope(seed, count)
+
+  const playedRatio = state.duration ? Math.min(1, state.position / state.duration) : 0
+  const bufferedRatio = state.duration ? Math.min(1, state.bufferedEnd / state.duration) : 0
+  const playedX = playedRatio * cssW
+  const liveWave = state.translatedWave || state.sourceWave
+
+  for (let i = 0; i < count; i++) {
+    const x = i * (cssW / count)
+    const ratio = i / count
+    let amp = env[i]
+
+    // Blend live audio waveform near the playhead during active playback
+    if (liveWave && Math.abs(ratio - playedRatio) < 0.14) {
+      const idx = Math.min(liveWave.length - 1, Math.floor((i % 32) * (liveWave.length / 32)))
+      const liveBoost = Math.min(0.45, Math.abs(liveWave[idx]) * 2.2)
+      amp = Math.min(0.98, amp * 0.55 + 0.25 + liveBoost)
+    }
+
+    const h = Math.max(3, amp * (cssH - 6))
+    if (x <= playedX) {
+      ctx.fillStyle = state.speechReceiving ? 'rgba(102, 179, 149, 0.9)' : 'rgba(130, 173, 201, 0.9)'
+    } else if (ratio <= bufferedRatio) {
+      ctx.fillStyle = 'rgba(236, 238, 242, 0.26)'
+    } else {
+      ctx.fillStyle = 'rgba(236, 238, 242, 0.11)'
+    }
+
+    ctx.beginPath()
+    ctx.roundRect(x, mid - h / 2, barW, h, 1)
+    ctx.fill()
+  }
+
+  ctx.fillStyle = '#eceef2'
+  ctx.fillRect(Math.max(0, Math.min(cssW - 2, playedX)), 2, 1.5, cssH - 4)
+}
 
 function scrollStreamToBottomIfPinned() {
   const box = el.streamScroll
@@ -115,14 +194,13 @@ export function renderView(state) {
       .join('')
 
     el.presetStrip.innerHTML = state.presets
-      .map((p, idx) => {
+      .map((p) => {
         const active = p.videoId === state.selectedPresetId ? ' active' : ''
         const langBadge = p.lang === 'zh' ? '中文' : 'EN'
-        const slot = String(idx + 1).padStart(2, '0')
         const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`
         return (
           `<button type="button" class="preset-card${active}" data-preset-id="${esc(p.videoId)}">` +
-          `<div class="preset-thumb"><img src="${thumb}" alt="${esc(p.title)}" loading="lazy" /><span class="preset-slot">${slot}</span><span class="preset-lang">${langBadge}</span></div>` +
+          `<div class="preset-thumb"><img src="${thumb}" alt="${esc(p.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
           `<span class="preset-title">${esc(p.title)}</span>` +
           `<span class="preset-meta">${esc(p.tag || p.channel)}</span>` +
           `</button>`
@@ -151,7 +229,6 @@ export function renderView(state) {
   const showPoster = !state.playing && state.position < 0.05 && state.videoReadyState < 2
   el.videoPoster.hidden = !showPoster
 
-  // In-video persistent subtitle overlay (holds finished sentence for 3.5s)
   const hasHud = !showPoster && Boolean(state.hudTranslatedText || state.hudSourceText)
   el.videoHud.hidden = !hasHud
   if (hasHud) {
@@ -177,7 +254,7 @@ export function renderView(state) {
   const langLabel = langObj ? langObj.label : state.targetLanguage
   el.translatedLabel.textContent = langLabel
   const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
-  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 24 kHz 连续环形缓冲`
+  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 实时双语声流`
 
   el.sourceBadge.textContent = state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落'
   el.translatedBadge.textContent = state.speechReceiving
@@ -222,6 +299,7 @@ export function renderView(state) {
   }
 
   el.toggle.textContent = state.playing ? '暂停同传' : state.hasSession ? '继续同传' : '开始同传播放'
+  el.toggle.dataset.playing = state.playing ? '1' : '0'
   el.miniPlayIcon.hidden = state.playing
   el.miniPauseIcon.hidden = !state.playing
 
@@ -236,9 +314,9 @@ export function renderView(state) {
   el.sourceVolVal.textContent = `${Math.round(state.sourceVolume * 100)}%`
   el.translatedVolVal.textContent = `${Math.round(state.translatedVolume * 100)}%`
 
-  el.sourceDb.textContent = `${state.sourceDb.toFixed(0)}dB`
+  el.sourceDb.textContent = `${state.sourceDb.toFixed(0)} dB`
   el.sourceLevel.style.width = `${dbToPct(state.sourceDb).toFixed(1)}%`
-  el.translatedDb.textContent = `${state.translatedDb.toFixed(0)}dB`
+  el.translatedDb.textContent = `${state.translatedDb.toFixed(0)} dB`
   el.translatedLevel.style.width = `${dbToPct(state.translatedDb).toFixed(1)}%`
 
   el.played.textContent = `${state.position.toFixed(1)}s`
@@ -250,8 +328,5 @@ export function renderView(state) {
 
   el.time.textContent = fmtTime(state.position)
   el.duration.textContent = state.duration ? fmtTime(state.duration) : '--:--'
-  const playedPct = state.duration ? Math.min(100, (state.position / state.duration) * 100) : 0
-  const bufferedPct = state.duration ? Math.min(100, (state.bufferedEnd / state.duration) * 100) : 0
-  el.progressPlayed.style.width = `${playedPct.toFixed(2)}%`
-  el.progressBuffered.style.width = `${bufferedPct.toFixed(2)}%`
+  drawWaveformScrubber(state)
 }
