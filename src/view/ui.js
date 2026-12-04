@@ -91,6 +91,48 @@ export const el = {
   progressBar: $('[data-progress-bar]'),
   scrubTooltip: $('[data-scrub-tooltip]'),
   wave: $('[data-wave]'),
+  channelPad: $('[data-channel-pad]'),
+  floorKey: $('[data-floor-key]'),
+  floorLang: $('[data-floor-lang]'),
+  hudChannel: $('[data-hud-channel]'),
+  channelStatus: $('[data-channel-status]'),
+  dateline: $('[data-dateline]'),
+}
+
+const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
+
+if (el.dateline) {
+  const d = new Date()
+  el.dateline.textContent = `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日 · 星期${WEEKDAYS[d.getDay()]}`
+}
+
+const INK = '#17150f'
+const RED = '#c8321f'
+
+function nativeName(lang) {
+  const m = /\(([^)]+)\)/.exec(lang.label)
+  return m ? m[1] : lang.label
+}
+
+function langCode(code) {
+  return code.split('-')[0].toUpperCase()
+}
+
+function channelNo(state, code) {
+  const idx = state.languages.findIndex((l) => l.code === code)
+  return String(idx + 1).padStart(2, '0')
+}
+
+function programCard(attr, id, thumb, title, meta, langBadge, active) {
+  return (
+    `<button type="button" class="program${active ? ' active' : ''}" ${attr}="${esc(id)}">` +
+    `<span class="program-thumb"><img src="${esc(thumb)}" alt="" loading="lazy" /><span class="program-lang">${langBadge}</span></span>` +
+    `<span class="program-info">` +
+    `<span class="program-title">${esc(title)}</span>` +
+    `<span class="program-meta">${esc(meta)}</span>` +
+    `</span>` +
+    `</button>`
+  )
 }
 
 const PHASE_MAP = {
@@ -120,6 +162,7 @@ let renderedPresetsKey = ''
 let renderedHistoryListKey = ''
 let renderedHistoryStripKey = ''
 let renderedLangKey = ''
+let renderedPadKey = ''
 let renderedSegCount = -1
 let prevStreamTextKey = ''
 let cachedEnvelopeId = ''
@@ -273,11 +316,11 @@ function drawWaveformScrubber(state) {
 
     const h = Math.max(3, amp * (cssH - 8))
     if (x <= playedX) {
-      ctx.fillStyle = state.speechReceiving ? 'rgba(43, 227, 160, 0.92)' : 'rgba(77, 166, 255, 0.92)'
+      ctx.fillStyle = INK
     } else if (ratio <= bufferedRatio) {
-      ctx.fillStyle = 'rgba(245, 247, 250, 0.26)'
+      ctx.fillStyle = 'rgba(23, 21, 15, 0.3)'
     } else {
-      ctx.fillStyle = 'rgba(245, 247, 250, 0.11)'
+      ctx.fillStyle = 'rgba(23, 21, 15, 0.13)'
     }
 
     ctx.beginPath()
@@ -285,12 +328,12 @@ function drawWaveformScrubber(state) {
     ctx.fill()
   }
 
-  ctx.fillStyle = state.speechReceiving ? '#2BE3A0' : '#F5F7FA'
-  ctx.fillRect(Math.max(0, Math.min(cssW - 2, playedX)), 2, 1.5, cssH - 4)
+  ctx.fillStyle = state.speechReceiving ? RED : INK
+  ctx.fillRect(Math.max(0, Math.min(cssW - 2, playedX)), 1, 1.5, cssH - 2)
 
   if (hoverScrubRatio !== null && !state.scrubbing && state.duration > 0) {
     const hoverX = Math.max(1, Math.min(cssW - 2, hoverScrubRatio * cssW))
-    ctx.fillStyle = 'rgba(245, 247, 250, 0.42)'
+    ctx.fillStyle = 'rgba(23, 21, 15, 0.45)'
     ctx.fillRect(hoverX, 3, 1, cssH - 6)
   }
 
@@ -301,10 +344,15 @@ function drawWaveformScrubber(state) {
     ctx.save()
     ctx.beginPath()
     ctx.arc(knobX, mid, radius, 0, Math.PI * 2)
-    ctx.fillStyle = state.speechReceiving ? '#2BE3A0' : '#F5F7FA'
-    ctx.shadowColor = state.speechReceiving ? 'rgba(43, 227, 160, 0.65)' : 'rgba(77, 166, 255, 0.7)'
-    ctx.shadowBlur = activeScrub ? 8 : 4
+    ctx.fillStyle = state.speechReceiving ? RED : INK
+    ctx.shadowColor = 'rgba(23, 21, 15, 0.25)'
+    ctx.shadowBlur = activeScrub ? 6 : 2
+    ctx.shadowOffsetY = 1
     ctx.fill()
+    ctx.shadowColor = 'transparent'
+    ctx.lineWidth = 1.5
+    ctx.strokeStyle = '#faf8f3'
+    ctx.stroke()
     ctx.restore()
   }
 }
@@ -339,7 +387,7 @@ function drawLiveScope(state) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, cssW, cssH)
 
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.strokeStyle = 'rgba(23, 21, 15, 0.08)'
   ctx.lineWidth = 1
   ctx.beginPath()
   ctx.moveTo(0, cssH * 0.5)
@@ -350,8 +398,8 @@ function drawLiveScope(state) {
   ctx.lineTo(cssW, cssH * 0.75)
   ctx.stroke()
 
-  drawWaveTrace(ctx, state.sourceWave, cssW, cssH, 'rgba(77, 166, 255, 0.78)', 1.8)
-  drawWaveTrace(ctx, state.translatedWave, cssW, cssH, 'rgba(43, 227, 160, 0.92)', 1.8)
+  drawWaveTrace(ctx, state.sourceWave, cssW, cssH, 'rgba(72, 68, 58, 0.75)', 1.8)
+  drawWaveTrace(ctx, state.translatedWave, cssW, cssH, 'rgba(200, 50, 31, 0.92)', 1.8)
 }
 
 function scrollStreamToBottomIfPinned() {
@@ -388,20 +436,17 @@ export function renderView(state) {
       .join('')
 
     el.presetStrip.innerHTML = state.presets
-      .map((p) => {
-        const active = p.videoId === state.selectedPresetId ? ' active' : ''
-        const langBadge = p.lang === 'zh' ? '中文' : 'EN'
-        const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`
-        return (
-          `<button type="button" class="preset-card${active}" data-preset-id="${esc(p.videoId)}">` +
-          `<div class="preset-thumb"><img src="${thumb}" alt="${esc(p.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
-          `<div class="preset-info">` +
-          `<span class="preset-title">${esc(p.title)}</span>` +
-          `<span class="preset-meta">${esc(p.tag || p.channel)}</span>` +
-          `</div>` +
-          `</button>`
-        )
-      })
+      .map((p) =>
+        programCard(
+          'data-preset-id',
+          p.videoId,
+          `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`,
+          p.title,
+          [p.channel, p.tag].filter(Boolean).join(' · '),
+          p.lang === 'zh' ? '中文' : 'EN',
+          p.videoId === state.selectedPresetId,
+        ),
+      )
       .join('')
   }
 
@@ -429,23 +474,20 @@ export function renderView(state) {
     renderedHistoryStripKey = stripKey
     if (history.length === 0) {
       el.historyStrip.innerHTML =
-        `<div class="history-strip-empty">暂无最近播放记录，开始播放任意视频后将自动收录（最多保留 ${historyMax} 条）。</div>`
+        `<p class="program-empty">暂无最近播放记录，开始播放任意视频后将自动收录（最多保留 ${historyMax} 条）。</p>`
     } else {
       el.historyStrip.innerHTML = history
-        .map((item) => {
-          const active = item.videoId === currentId ? ' active' : ''
-          const langBadge = item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT'
-          const thumb = item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`
-          return (
-            `<button type="button" class="preset-card${active}" data-history-card-id="${esc(item.videoId)}">` +
-            `<div class="preset-thumb"><img src="${esc(thumb)}" alt="${esc(item.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
-            `<div class="preset-info">` +
-            `<span class="preset-title">${esc(item.title)}</span>` +
-            `<span class="preset-meta">${esc(item.channel)} · ${esc(fmtRelativeTime(item.playedAt))}</span>` +
-            `</div>` +
-            `</button>`
-          )
-        })
+        .map((item) =>
+          programCard(
+            'data-history-card-id',
+            item.videoId,
+            item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`,
+            item.title,
+            `${item.channel} · ${fmtRelativeTime(item.playedAt)}`,
+            item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT',
+            item.videoId === currentId,
+          ),
+        )
         .join('')
     }
   }
@@ -490,7 +532,7 @@ export function renderView(state) {
           return (
             `<div class="history-row${active}">` +
             `<button type="button" class="history-pick" data-history-id="${esc(item.videoId)}">` +
-            `<div class="history-thumb"><img src="${esc(thumb)}" alt="${esc(item.title)}" loading="lazy" /></div>` +
+            `<div class="history-thumb"><img src="${esc(thumb)}" alt="" loading="lazy" /></div>` +
             `<div class="history-info">` +
             `<span class="history-item-title">${esc(item.title)}</span>` +
             `<span class="history-item-meta">${esc(item.channel)} · ${esc(fmtRelativeTime(item.playedAt))}</span>` +
@@ -521,8 +563,17 @@ export function renderView(state) {
     el.posterSub.textContent = state.currentVideo.subtitle || ''
     el.posterChannel.textContent = state.currentVideo.channel
     el.videoTag.textContent = state.currentVideo.tag || 'YouTube 视频'
-    if (el.posterImg.getAttribute('src') !== state.currentVideo.thumbnailUrl) {
-      el.posterImg.src = state.currentVideo.thumbnailUrl
+    const posterSrc = state.currentVideo.thumbnailUrl
+    if (el.posterImg.dataset.base !== posterSrc) {
+      el.posterImg.dataset.base = posterSrc
+      const hi = posterSrc.replace(/\/(?:hq|mq|sd)default\.jpg$/, '/maxresdefault.jpg')
+      el.posterImg.onload = () => {
+        if (el.posterImg.naturalWidth <= 120 && el.posterImg.src !== posterSrc) el.posterImg.src = posterSrc
+      }
+      el.posterImg.onerror = () => {
+        if (el.posterImg.src !== posterSrc) el.posterImg.src = posterSrc
+      }
+      el.posterImg.src = hi
     }
   }
 
@@ -554,7 +605,36 @@ export function renderView(state) {
 
   const langObj = state.languages.find((l) => l.code === state.targetLanguage)
   const langLabel = langObj ? langObj.label : state.targetLanguage
-  el.translatedLabel.textContent = langLabel
+  const chNo = channelNo(state, state.targetLanguage)
+  const chName = langObj ? nativeName(langObj) : state.targetLanguage
+  el.translatedLabel.textContent = chName
+
+  const padKey = `${state.languages.map((l) => l.code).join('|')}`
+  if (padKey !== renderedPadKey) {
+    renderedPadKey = padKey
+    el.channelPad.innerHTML = state.languages
+      .map(
+        (l, i) =>
+          `<button type="button" class="lang-key" role="radio" aria-checked="false" data-lang-code="${esc(l.code)}" title="${esc(l.label)}">` +
+          `<span class="ck-num">${String(i + 1).padStart(2, '0')}</span>` +
+          `<span class="ck-name">${esc(nativeName(l))}</span>` +
+          `<span class="ck-code">${esc(langCode(l.code))}</span>` +
+          `<i class="ck-led" aria-hidden="true"></i>` +
+          `</button>`,
+      )
+      .join('')
+  }
+  for (const btn of el.channelPad.children) {
+    const on = btn.dataset.langCode === state.targetLanguage
+    btn.setAttribute('aria-checked', on ? 'true' : 'false')
+    btn.tabIndex = on ? 0 : -1
+    btn.dataset.speaking = on && state.speechReceiving ? '1' : '0'
+  }
+  el.floorLang.textContent = state.currentVideo?.lang === 'zh' ? 'ZH' : 'EN'
+  el.floorKey.dataset.live = state.playing && state.sourceDb > -55 ? '1' : '0'
+  el.channelStatus.textContent = `CH ${chNo} · ${chName}${state.speechReceiving ? ' · 播出中' : ''}`
+  el.channelStatus.dataset.live = state.speechReceiving ? '1' : '0'
+  el.hudChannel.textContent = `CH ${chNo} · ${chName}`
   const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
   el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 实时双语声流`
 
@@ -580,7 +660,7 @@ export function renderView(state) {
     el.segments.innerHTML = state.segments
       .map(
         (seg) =>
-          `<li><span class="seg-time">${fmtTime(seg.start)} – ${fmtTime(seg.end)}</span>` +
+          `<li><span class="seg-time"><b>${fmtTime(seg.start)}</b>${fmtTime(seg.end)}</span>` +
           `<span class="seg-src">${esc(seg.sourceText || '—')}</span>` +
           `<span class="seg-dst">${esc(seg.translatedText || '—')}</span></li>`,
       )

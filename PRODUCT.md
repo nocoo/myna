@@ -29,12 +29,12 @@ A browser-native dual-track acoustic workbench: captures pre-fader 16 kHz mono P
 - Maintain lightweight Vite 7 + vanilla ES modules + native CSS architecture (no React/Vue frameworks).
 - Preserve all core audio/network/viewmodel modules (`src/models/*`, `src/server/*`, `src/viewmodel/translator-vm.js`, `vite.config.js`).
 - Preserve 100% compatibility with automated E2E verification (`scripts/browser-check.mjs`), including all `data-*` selectors and exact Chinese status/action labels (`就绪`, `开始同传播放`, `暂停同传`, `继续同传`, `重新播放`, `连接同传中…`).
-- Support interactive enhancements: Theater/Focus layout toggle (`T`), live dual-track acoustic oscilloscope & expandable telemetry drawer, precision waveform scrubber with drag-seek tooltip, and keyboard shortcuts reference (`?`).
+- Support interactive enhancements: Theater/Focus layout toggle (`T`), numbered target-language channel keys (arrow-key navigable), live dual-track oscilloscope & expandable telemetry drawer, precision waveform scrubber with drag-seek tooltip, and keyboard shortcuts reference (`?`).
 
 ## Brand Commitments
 
 - Brand name: **Gemini 4 Live** (`实时语音同传`).
-- Calibrated dark optical/studio tone with crisp video color fidelity (neutral carbon-obsidian chassis without color cast over video frames).
+- Light broadsheet tone (user decision 2026-12-04): newsprint paper, ink rules, one press-red spot colour, rich editorial type mix; video sits on a neutral black plate so frames carry no colour cast.
 
 ## Evidence on Hand
 

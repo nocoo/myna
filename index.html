@@ -3,430 +3,305 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f3efe6" />
     <title>Gemini 4 Live · 实时语音同传</title>
+    <link rel="preload" href="/fonts/libre-franklin-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/bodoni-moda-italic-latin.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div class="studio" data-studio>
-      <header class="topbar">
+      <header class="masthead">
         <div class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <path d="M3 10h2.2l1.8-4.5 2.4 9 2.3-7 1.7 2.5H17" stroke="#4DA6FF" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" />
-              <circle cx="16.5" cy="10" r="1.5" fill="#2BE3A0" />
-            </svg>
-          </span>
-          <span class="brand-name">Gemini 4 Live</span>
-          <span class="brand-badge">LIVE TRANSLATE</span>
+          <span class="brand-name">Gemini <em>4</em> Live</span>
+          <span class="brand-sub">实时语音同传</span>
         </div>
 
-        <div class="topbar-media">
-          <form class="yt-form" data-yt-form>
-            <span class="yt-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
-              </svg>
-            </span>
-            <input
-              type="text"
-              class="yt-input"
-              data-yt-input
-              aria-label="YouTube 视频链接或 ID"
-              placeholder="粘贴 YouTube 链接或 11 位 Video ID…"
-              spellcheck="false"
-            />
-            <kbd class="kbd-hint" aria-hidden="true">/</kbd>
-            <button class="yt-load-btn" data-action="load-yt" type="submit">载入</button>
-          </form>
+        <form class="omni" data-yt-form>
+          <svg class="omni-yt" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
+          </svg>
+          <input
+            type="text"
+            class="omni-input"
+            data-yt-input
+            aria-label="YouTube 视频链接或 ID"
+            placeholder="粘贴 YouTube 链接或 11 位 Video ID…"
+            spellcheck="false"
+          />
+          <kbd class="omni-kbd" aria-hidden="true">/</kbd>
+          <button class="omni-submit" data-action="load-yt" type="submit">载入</button>
+        </form>
 
-          <button
-            class="history-trigger"
-            data-action="toggle-history"
-            type="button"
-            aria-expanded="false"
-            aria-haspopup="dialog"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-              <path d="M3 3v5h5" />
-              <path d="M12 7v5l3.2 2" />
-            </svg>
-            <span class="history-trigger-label">最近播放</span>
-            <span class="history-count" data-history-count>0/50</span>
-          </button>
-        </div>
+        <button class="mast-btn history-trigger" data-action="toggle-history" type="button" aria-expanded="false" aria-haspopup="dialog">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /><path d="M12 7v5l3.2 2" />
+          </svg>
+          <span>最近播放</span>
+          <span class="history-count" data-history-count>0/50</span>
+        </button>
 
-        <div class="topbar-actions">
-          <button
-            class="icon-action-btn"
-            data-action="toggle-theater"
-            type="button"
-            aria-pressed="false"
-            title="剧场模式 (T)"
-            aria-label="切换剧场模式"
-          >
-            <svg class="icon-expand" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+        <p class="dateline" data-dateline></p>
+
+        <div class="mast-actions">
+          <button class="mast-btn" data-action="toggle-theater" type="button" aria-pressed="false" title="剧场模式 (T)" aria-label="切换剧场模式">
+            <svg class="icon-expand" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
               <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
             </svg>
-            <svg class="icon-collapse" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" hidden>
+            <svg class="icon-collapse" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" hidden>
               <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M10 14l-7 7" />
             </svg>
-            <span class="icon-action-text">剧场</span>
+            <span class="mast-btn-text">剧场</span>
           </button>
-
-          <button
-            class="icon-action-btn"
-            data-action="toggle-shortcuts"
-            type="button"
-            aria-expanded="false"
-            aria-haspopup="dialog"
-            title="快捷键指南 (?)"
-            aria-label="快捷键指南"
-          >
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.6-2.4 2.1-2.4 3.5" />
-              <circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none" />
+          <button class="mast-btn mast-icon" data-action="toggle-shortcuts" type="button" aria-expanded="false" aria-haspopup="dialog" title="快捷键指南 (?)" aria-label="快捷键指南">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+              <rect x="2.5" y="6" width="19" height="12" rx="2" /><path d="M6.5 10h1M10.5 10h1M14.5 10h1M8 14h8" />
             </svg>
           </button>
-
-          <div class="tally">
+          <div class="tally" role="status">
             <span class="tally-dot" data-status-dot></span>
             <span class="tally-text" data-conn>就绪</span>
           </div>
         </div>
       </header>
 
-      <main class="workspace">
-        <section class="stage-col">
-          <div class="cinema-card">
-            <div class="video-viewport">
-              <video data-video playsinline preload="metadata"></video>
+      <section class="stage-col">
+        <div class="agenda">
+          <span class="agenda-label">正在播放</span>
+          <h1 class="agenda-title" data-video-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</h1>
+          <a class="agenda-link" data-video-link href="https://www.youtube.com" target="_blank" rel="noreferrer">
+            <span data-video-channel>YouTube</span>
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" /></svg>
+          </a>
+        </div>
 
-              <div class="video-poster" data-video-poster>
-                <img
-                  class="poster-img"
-                  data-poster-img
-                  src="https://i.ytimg.com/vi/oFK5wiVn1oI/hqdefault.jpg"
-                  alt="黄仁勋参议院听证会画面"
-                />
-                <div class="poster-scrim"></div>
+        <div class="plate">
+          <video data-video playsinline preload="metadata"></video>
 
-                <div class="poster-top">
-                  <span class="poster-tag" data-video-tag>国会质询 · 12.03</span>
-                  <span class="poster-channel" data-poster-channel>Forbes Breaking News</span>
-                </div>
-
-                <button class="poster-play" data-action="hero-play" type="button" aria-label="开始同传播放">
-                  <span class="play-aperture" aria-hidden="true">
-                    <svg width="88" height="88" viewBox="0 0 88 88" fill="none">
-                      <circle cx="44" cy="44" r="42" stroke="rgba(255,255,255,0.22)" stroke-width="1" />
-                      <circle cx="44" cy="44" r="35" stroke="rgba(77,166,255,0.45)" stroke-width="1" stroke-dasharray="4 6" />
-                    </svg>
-                  </span>
-                  <span class="play-core">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                      <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
-                    </svg>
-                  </span>
-                </button>
-
-                <div class="poster-bottom">
-                  <h2 class="poster-title" data-poster-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</h2>
-                  <p class="poster-sub" data-poster-sub></p>
-                </div>
-              </div>
-
-              <button class="stage-pause-btn" data-stage-pause type="button" aria-label="继续播放" hidden>
-                <span class="stage-pause-core">
-                  <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
-                  </svg>
-                </span>
-              </button>
-
-              <div class="video-hud" data-video-hud hidden>
-                <div class="hud-src" data-hud-source hidden></div>
-                <div class="hud-dst" data-hud-translated></div>
-              </div>
+          <div class="poster" data-video-poster>
+            <img class="poster-img" data-poster-img src="https://i.ytimg.com/vi/oFK5wiVn1oI/hqdefault.jpg" alt="黄仁勋参议院听证会画面" />
+            <div class="poster-scrim"></div>
+            <div class="poster-top">
+              <span class="poster-tag" data-video-tag>国会质询 · 12.03</span>
+              <span class="poster-channel" data-poster-channel>Forbes Breaking News</span>
             </div>
-
-            <div class="transport">
-              <button class="transport-btn" data-action="toggle-mini" type="button" aria-label="播放">
-                <svg class="icon-play" data-mini-play width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M7 5v14l11-7L7 5Z" />
-                </svg>
-                <svg class="icon-pause" data-mini-pause width="14" height="14" viewBox="0 0 24 24" fill="currentColor" hidden>
-                  <path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" />
-                </svg>
-              </button>
-
-              <button class="step-btn" data-action="seek-back" type="button" aria-label="快退 10 秒" title="快退 10 秒">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-                <span>10</span>
-              </button>
-
-              <button class="step-btn" data-action="seek-fwd" type="button" aria-label="快进 10 秒" title="快进 10 秒">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
-                  <path d="M21 12a9 9 0 1 1-3-6.7L21 8" />
-                  <path d="M21 3v5h-5" />
-                </svg>
-                <span>10</span>
-              </button>
-
-              <span class="time-readout" data-time>0:00</span>
-
-              <div
-                class="progress-bar"
-                data-progress-bar
-                role="slider"
-                aria-label="播放波形进度"
-                aria-valuemin="0"
-                aria-valuemax="100"
-                aria-valuenow="0"
-                tabindex="0"
-              >
-                <canvas class="wave" data-wave height="34"></canvas>
-                <span class="scrub-tooltip" data-scrub-tooltip hidden>0:00</span>
-              </div>
-
-              <span class="time-readout time-dur" data-duration>--:--</span>
-
-              <div class="rate-pills" data-rate-pills role="group" aria-label="播放倍速">
-                <button type="button" data-rate-val="0.75">0.75×</button>
-                <button type="button" data-rate-val="1" class="active">1.0×</button>
-                <button type="button" data-rate-val="1.25">1.25×</button>
-                <button type="button" data-rate-val="1.5">1.5×</button>
-              </div>
-
-              <a class="ext-link" data-video-link href="https://www.youtube.com" target="_blank" rel="noreferrer">
-                <span data-video-channel>YouTube</span>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M7 17 17 7M9 7h8v8" />
-                </svg>
-              </a>
+            <button class="poster-play" data-action="hero-play" type="button" aria-label="开始同传播放">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" /></svg>
+            </button>
+            <div class="poster-bottom">
+              <h2 class="poster-title" data-poster-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</h2>
+              <p class="poster-sub" data-poster-sub></p>
             </div>
           </div>
 
-          <div class="preset-section">
-            <div class="preset-head">
-              <div class="media-tabs" data-media-tabs role="tablist" aria-label="视频列表切换">
-                <button type="button" class="media-tab active" data-media-tab="presets" role="tab" aria-selected="true">
-                  <span>精选录像</span>
-                  <i data-tab-presets-count>5</i>
-                </button>
-                <button type="button" class="media-tab" data-media-tab="history" role="tab" aria-selected="false">
-                  <span>最近播放</span>
-                  <i data-tab-history-count>0</i>
-                </button>
+          <button class="stage-pause" data-stage-pause type="button" aria-label="继续播放" hidden>
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5L8 5.5Z" /></svg>
+          </button>
+
+          <div class="hud" data-video-hud hidden>
+            <span class="hud-channel" data-hud-channel>CH 02 · 简体中文</span>
+            <div class="hud-src" data-hud-source hidden></div>
+            <div class="hud-dst" data-hud-translated></div>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button class="t-play" data-action="toggle-mini" type="button" aria-label="播放">
+            <svg data-mini-play width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5v14l11-7L7 5Z" /></svg>
+            <svg data-mini-pause width="14" height="14" viewBox="0 0 24 24" fill="currentColor" hidden><path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" /></svg>
+          </button>
+          <button class="t-step" data-action="seek-back" type="button" aria-label="快退 10 秒" title="快退 10 秒">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+            <span>10</span>
+          </button>
+          <button class="t-step" data-action="seek-fwd" type="button" aria-label="快进 10 秒" title="快进 10 秒">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8" /><path d="M21 3v5h-5" /></svg>
+            <span>10</span>
+          </button>
+          <span class="t-time" data-time>0:00</span>
+          <div class="scrubber" data-progress-bar role="slider" aria-label="播放波形进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+            <canvas class="wave" data-wave height="34"></canvas>
+            <span class="scrub-tip" data-scrub-tooltip hidden>0:00</span>
+          </div>
+          <span class="t-time t-dur" data-duration>--:--</span>
+          <div class="rates" data-rate-pills role="group" aria-label="播放倍速">
+            <button type="button" data-rate-val="0.75">0.75×</button>
+            <button type="button" data-rate-val="1" class="active">1.0×</button>
+            <button type="button" data-rate-val="1.25">1.25×</button>
+            <button type="button" data-rate-val="1.5">1.5×</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="column">
+        <section class="record">
+          <header class="record-head">
+            <h2 class="record-title">同传记录</h2>
+            <span class="record-route" data-translated-label>简体中文</span>
+            <span class="onair" data-translated-badge>等待语音</span>
+          </header>
+
+          <div class="record-scroll" data-stream-scroll>
+            <div class="standby" data-timeline-empty>
+              <div class="standby-route" data-empty-route>English Speech → 简体中文 · 实时双语声流</div>
+              <ol class="standby-chain" aria-hidden="true">
+                <li><b>16 kHz</b><span>原声采样</span></li>
+                <li><b>Gemini 4 Live</b><span>同声传译</span></li>
+                <li><b>保音色</b><span>译音配音</span></li>
+              </ol>
+              <p class="standby-copy">启动播放后，原音听写与目标语言配音会在这里连续流式呈现，说完的段落自动归档为双语条目。</p>
+              <div class="standby-keys">
+                <span><kbd>Space</kbd> 播放/暂停</span>
+                <span><kbd>←</kbd><kbd>→</kbd> 微调 5s</span>
+                <span><kbd>T</kbd> 剧场模式</span>
+                <span><kbd>M</kbd> 切换混音</span>
               </div>
-              <span class="preset-current" data-video-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</span>
             </div>
-            <div class="preset-strip" data-preset-strip></div>
-            <div class="history-strip" data-history-strip hidden></div>
-            <select data-preset aria-label="YouTube 预设视频" hidden></select>
+
+            <ol class="segments" data-segments hidden></ol>
+
+            <div class="live-turn" data-translated-card hidden>
+              <div class="live-meta">
+                <i class="live-dot" aria-hidden="true"></i>
+                <span data-source-badge>实时同步</span>
+              </div>
+              <div class="live-src" data-live-source></div>
+              <div class="live-dst" data-live-translated></div>
+            </div>
+          </div>
+
+          <div class="scope" data-telemetry-drawer hidden>
+            <div class="scope-head">
+              <span class="scope-title">双轨示波</span>
+              <span class="scope-legend"><i class="sw src"></i>原声<i class="sw dst"></i>译音</span>
+            </div>
+            <canvas class="scope-canvas" data-scope-canvas height="54"></canvas>
+            <dl class="scope-stats">
+              <div><dt>进度</dt><dd data-stat-played>0.0s</dd></div>
+              <div><dt>上行</dt><dd data-stat-sent>0.0s</dd></div>
+              <div><dt>帧</dt><dd data-stat-frames>0</dd></div>
+              <div><dt>下行块</dt><dd data-stat-chunks>0</dd></div>
+              <div><dt>欠载</dt><dd data-stat-underruns>0</dd></div>
+              <div><dt>倍速</dt><dd data-stat-rate>1.0×</dd></div>
+              <div><dt>媒体</dt><dd data-stat-ready>0</dd></div>
+            </dl>
+          </div>
+
+          <footer class="record-foot">
+            <span>首音 <b data-stat-latency>—</b></span>
+            <span>译音 <b data-stat-tts-sec>0.0s</b></span>
+            <span data-seg-count>0 段</span>
+            <button class="scope-toggle" data-action="toggle-telemetry" type="button" aria-expanded="false">
+              示波遥测
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="m18 15-6-6-6 6" /></svg>
+            </button>
+          </footer>
+        </section>
+
+        <section class="programs">
+          <div class="programs-tabs" data-media-tabs role="tablist" aria-label="视频列表切换">
+            <button type="button" class="media-tab active" data-media-tab="presets" role="tab" aria-selected="true">精选录像<i data-tab-presets-count>5</i></button>
+            <button type="button" class="media-tab" data-media-tab="history" role="tab" aria-selected="false">最近播放<i data-tab-history-count>0</i></button>
+          </div>
+          <div class="program-list" data-preset-strip></div>
+          <div class="program-list" data-history-strip hidden></div>
+          <select data-preset aria-label="YouTube 预设视频" hidden></select>
+        </section>
+      </aside>
+
+      <footer class="desk">
+        <section class="desk-cell desk-session">
+          <header class="desk-label">会话<span class="desk-note">Session</span></header>
+          <button class="session-key" data-action="toggle" type="button">
+            <svg data-toggle-play width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l11-7L7 5Z" /></svg>
+            <svg data-toggle-pause width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" /></svg>
+            <span data-toggle-label>开始同传播放</span>
+          </button>
+          <div class="session-row">
+            <button class="desk-btn" data-action="restart" type="button" title="从头重来">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8" /><path d="M3 3v5h5" /></svg>
+              <span class="desk-btn-text">重来</span>
+            </button>
+            <label class="model-field">
+              <span class="sr-only">同传模型</span>
+              <select class="model-select" data-model aria-label="同传模型">
+                <option value="gemini-4-live-translate">Live Translate · 保音色</option>
+                <option value="gemini-4-live">Gemini 4 Live · 通用</option>
+              </select>
+            </label>
           </div>
         </section>
 
-        <aside class="console-col">
-          <div class="console-card">
-            <div class="console-top-row">
-              <button class="btn-primary" data-action="toggle" type="button">
-                <svg data-toggle-play width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M7 5v14l11-7L7 5Z" />
-                </svg>
-                <svg data-toggle-pause width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
-                  <path d="M7 5h3.5v14H7V5Zm6.5 0H17v14h-3.5V5Z" />
-                </svg>
-                <span data-toggle-label>开始同传播放</span>
-              </button>
-              <button class="btn-ghost" data-action="restart" type="button" title="从头重来">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
-                  <path d="M3 3v5h5" />
-                </svg>
-                <span>重来</span>
-              </button>
+        <section class="desk-cell desk-channel">
+          <header class="desk-label">
+            频道<span class="desk-note">目标语言</span>
+            <span class="channel-status" data-channel-status>CH 02 · 简体中文</span>
+          </header>
+          <div class="channel-pad">
+            <div class="floor-key" data-floor-key title="原声 Floor">
+              <span class="ck-num">00</span>
+              <span class="ck-name">原声</span>
+              <span class="ck-code" data-floor-lang>EN</span>
+              <i class="ck-led" aria-hidden="true"></i>
             </div>
+            <div class="lang-keys" data-channel-pad role="radiogroup" aria-label="目标语言频道"></div>
+          </div>
+          <select class="sr-only" data-target-lang aria-label="输出语言" tabindex="-1"></select>
+        </section>
 
-            <div class="routing-row">
-              <label class="select-field">
-                <span class="select-label">目标语言</span>
-                <select class="studio-select lang-select" data-target-lang aria-label="输出语言"></select>
-              </label>
-              <label class="select-field">
-                <span class="select-label">同传模型</span>
-                <select class="studio-select model-select" data-model aria-label="同传模型">
-                  <option value="gemini-4-live-translate">Live Translate · 保音色</option>
-                  <option value="gemini-4-live">Gemini 4 Live · 通用</option>
-                </select>
-              </label>
+        <section class="desk-cell desk-mix">
+          <header class="desk-label">
+            混音<span class="desk-note">听音策略</span>
+            <span class="duck-pill" data-duck-badge hidden>闪避压低中</span>
+          </header>
+          <div class="segmented" data-mix-mode role="group" aria-label="听音策略">
+            <button type="button" data-mode="duck" class="active">同传闪避</button>
+            <button type="button" data-mode="translated">仅听译音</button>
+            <button type="button" data-mode="balanced">双轨原声</button>
+          </div>
+          <div class="strips">
+            <div class="strip">
+              <div class="strip-top">
+                <span class="strip-name">原声</span>
+                <i class="strip-db" data-source-db>-90 dB</i>
+                <b class="strip-val" data-source-vol-value>85%</b>
+              </div>
+              <input type="range" min="0" max="100" step="5" value="85" data-source-vol aria-label="原声音量" />
+              <div class="meter"><i data-source-level></i></div>
             </div>
-
-            <div class="mixer-row">
-              <div class="mix-mode-box">
-                <div class="segmented" data-mix-mode role="group" aria-label="听音策略">
-                  <button type="button" data-mode="duck" class="active">同传闪避</button>
-                  <button type="button" data-mode="translated">仅听译音</button>
-                  <button type="button" data-mode="balanced">双轨原声</button>
-                </div>
-                <span class="duck-pill" data-duck-badge hidden>闪避压低中</span>
+            <div class="strip strip-live">
+              <div class="strip-top">
+                <span class="strip-name">译音</span>
+                <i class="strip-db" data-translated-db>-90 dB</i>
+                <b class="strip-val" data-translated-vol-value>100%</b>
               </div>
-
-              <div class="faders-pair">
-                <div class="fader-cell">
-                  <div class="fader-top">
-                    <span>原声音轨</span>
-                    <span class="fader-nums"><i class="db-num" data-source-db>-90 dB</i><b data-source-vol-value>85%</b></span>
-                  </div>
-                  <input type="range" min="0" max="100" step="5" value="85" data-source-vol aria-label="原声音量" />
-                  <div class="meter-track"><i data-source-level></i></div>
-                </div>
-
-                <div class="fader-cell">
-                  <div class="fader-top">
-                    <span>译音配音</span>
-                    <span class="fader-nums"><i class="db-num" data-translated-db>-90 dB</i><b data-translated-vol-value>100%</b></span>
-                  </div>
-                  <input type="range" min="0" max="150" step="5" value="100" data-translated-vol aria-label="译音音量" />
-                  <div class="meter-track"><i data-translated-level data-kind="live"></i></div>
-                </div>
-              </div>
+              <input type="range" min="0" max="150" step="5" value="100" data-translated-vol aria-label="译音音量" />
+              <div class="meter"><i data-translated-level data-kind="live"></i></div>
             </div>
           </div>
+        </section>
+      </footer>
 
-          <div class="stream-card">
-            <div class="stream-head">
-              <div class="stream-title-group">
-                <span class="stream-title">实时双语同传</span>
-                <span class="route-pill" data-translated-label>简体中文</span>
-                <span class="caption-badge" data-translated-badge>等待语音</span>
-              </div>
-              <div class="stream-metrics">
-                <span>首音 <b data-stat-latency>—</b></span>
-                <span>译音 <b data-stat-tts-sec>0.0s</b></span>
-                <span class="seg-count" data-seg-count>0 段</span>
-              </div>
-            </div>
-
-            <div class="stream-scroll" data-stream-scroll>
-              <div class="stream-empty" data-timeline-empty>
-                <div class="standby-pipeline" aria-hidden="true">
-                  <span class="pipe-node">
-                    <i class="pipe-dot source"></i>
-                    <span>16kHz PCM</span>
-                  </span>
-                  <span class="pipe-line"></span>
-                  <span class="pipe-node core">
-                    <i class="pipe-dot model"></i>
-                    <span>Gemini 4 Live</span>
-                  </span>
-                  <span class="pipe-line"></span>
-                  <span class="pipe-node">
-                    <i class="pipe-dot live"></i>
-                    <span>同步配音</span>
-                  </span>
-                </div>
-                <div class="empty-route" data-empty-route>English Speech → 简体中文 · 实时双语声流</div>
-                <p>启动播放后，原音听写与目标语言配音将在时间轴内连续流式呈现，已完成的对话段落自动归档为双语节点。</p>
-                <div class="empty-hints">
-                  <span><kbd>Space</kbd> 播放/暂停</span>
-                  <span><kbd>←</kbd><kbd>→</kbd> 微调 5s</span>
-                  <span><kbd>T</kbd> 剧场模式</span>
-                  <span><kbd>M</kbd> 切换混音</span>
-                </div>
-              </div>
-
-              <div class="timeline-track">
-                <ol class="segments" data-segments hidden></ol>
-
-                <div class="live-turn" data-translated-card hidden>
-                  <div class="live-turn-meta">
-                    <svg class="wave-bars" width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true">
-                      <rect class="bar b1" x="1" y="4" width="2" height="4" rx="1" />
-                      <rect class="bar b2" x="6" y="1" width="2" height="10" rx="1" />
-                      <rect class="bar b3" x="11" y="3" width="2" height="6" rx="1" />
-                    </svg>
-                    <span data-source-badge>实时同步</span>
-                  </div>
-                  <div class="live-turn-src" data-live-source></div>
-                  <div class="live-turn-dst" data-live-translated></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="telemetry-drawer" data-telemetry-drawer hidden>
-              <div class="scope-head">
-                <span class="scope-title">双轨声学示波器</span>
-                <div class="scope-legend">
-                  <span><i class="legend-swatch src"></i>原声</span>
-                  <span><i class="legend-swatch live"></i>译音</span>
-                </div>
-              </div>
-              <canvas class="scope-canvas" data-scope-canvas height="54"></canvas>
-              <div class="scope-stats">
-                <span>欠载 <b data-stat-underruns>0</b></span>
-                <span>倍速 <b data-stat-rate>1.0×</b></span>
-                <span>媒体状态 <b data-stat-ready>0</b></span>
-              </div>
-            </div>
-
-            <div class="stream-footer">
-              <div class="footer-stats">
-                <span>进度 <b data-stat-played>0.0s</b></span>
-                <span>上行 <b data-stat-sent>0.0s</b> (<b data-stat-frames>0</b> 帧)</span>
-                <span>下行 <b data-stat-chunks>0</b> 块</span>
-              </div>
-              <button
-                class="telemetry-toggle"
-                data-action="toggle-telemetry"
-                type="button"
-                aria-expanded="false"
-              >
-                <span>示波遥测</span>
-                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="m18 15-6-6-6 6" />
-                </svg>
-              </button>
-            </div>
+      <div class="popover history-pop" data-history-popover role="dialog" aria-label="最近播放记录" hidden>
+        <div class="pop-head">
+          <div class="pop-title-row">
+            <span class="pop-title">最近播放</span>
+            <span class="pop-cap" data-history-cap>0 / 50</span>
+            <button type="button" class="pop-clear" data-action="clear-history" hidden>清空记录</button>
           </div>
-        </aside>
-      </main>
-
-      <div class="history-popover" data-history-popover role="dialog" aria-label="最近播放记录" hidden>
-        <div class="history-pop-head">
-          <div class="history-pop-top">
-            <div class="history-pop-title-group">
-              <span class="history-pop-title">最近播放</span>
-              <span class="history-cap" data-history-cap>0 / 50</span>
-            </div>
-            <button type="button" class="history-clear-btn" data-action="clear-history" hidden>清空记录</button>
-          </div>
-          <input
-            type="search"
-            class="history-search"
-            data-history-filter
-            placeholder="搜索标题、频道或 Video ID…"
-            aria-label="筛选最近播放"
-            spellcheck="false"
-          />
+          <input type="search" class="pop-search" data-history-filter placeholder="搜索标题、频道或 Video ID…" aria-label="筛选最近播放" spellcheck="false" />
         </div>
-        <div class="history-empty" data-history-empty>
-          暂无播放记录。播放或载入任意 YouTube 视频后会自动保存在本地（上限 50 条）。
-        </div>
-        <div class="history-list" data-history-list hidden></div>
+        <div class="pop-empty" data-history-empty>暂无播放记录。播放或载入任意 YouTube 视频后会自动保存在本地（上限 50 条）。</div>
+        <div class="pop-list" data-history-list hidden></div>
       </div>
 
-      <div class="shortcuts-popover" data-shortcuts-popover role="dialog" aria-label="快捷键指南" hidden>
-        <div class="shortcuts-head">快捷键指南</div>
-        <ul class="shortcuts-list">
+      <div class="popover shortcuts-pop" data-shortcuts-popover role="dialog" aria-label="快捷键指南" hidden>
+        <div class="pop-title">快捷键</div>
+        <ul class="shortcuts">
           <li><span>播放 / 暂停同传</span><kbd>Space</kbd></li>
-          <li><span>快退 / 快进 5 秒</span><span><kbd>←</kbd> <kbd>→</kbd></span></li>
+          <li><span>快退 / 快进 5 秒</span><span><kbd>←</kbd><kbd>→</kbd></span></li>
           <li><span>聚焦 YouTube 链接框</span><kbd>/</kbd></li>
-          <li><span>切换剧场聚焦模式</span><kbd>T</kbd></li>
-          <li><span>轮换听音混音策略</span><kbd>M</kbd></li>
+          <li><span>切换剧场模式</span><kbd>T</kbd></li>
+          <li><span>轮换听音策略</span><kbd>M</kbd></li>
           <li><span>关闭浮层</span><kbd>Esc</kbd></li>
         </ul>
       </div>

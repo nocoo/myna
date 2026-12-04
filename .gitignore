@@ -3,3 +3,7 @@ dist/
 .env
 shots/
 .DS_Store
+.impeccable/questions/
+.impeccable/mocks/
+.impeccable/review/
+.impeccable/brief-body.md

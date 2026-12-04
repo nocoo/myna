@@ -160,6 +160,22 @@ window.addEventListener('resize', () => {
 })
 
 el.targetLang.addEventListener('change', () => vm.setTargetLanguage(el.targetLang.value))
+
+el.channelPad.addEventListener('click', (ev) => {
+  const key = ev.target.closest('[data-lang-code]')
+  if (key) void vm.setTargetLanguage(key.dataset.langCode)
+})
+
+el.channelPad.addEventListener('keydown', (ev) => {
+  const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[ev.key]
+  if (!step) return
+  ev.preventDefault()
+  const keys = [...el.channelPad.querySelectorAll('[data-lang-code]')]
+  const cur = keys.findIndex((k) => k.getAttribute('aria-checked') === 'true')
+  const next = keys[(cur + step + keys.length) % keys.length]
+  next.focus()
+  void vm.setTargetLanguage(next.dataset.langCode)
+})
 el.modelPicker.addEventListener('change', () => vm.setModel(el.modelPicker.value))
 
 for (const btn of el.mixButtons) {
