@@ -1,0 +1,221 @@
+export const TARGET_LANGUAGES = [
+  { code: 'en', name: 'English', label: '英语 (English)' },
+  { code: 'zh-CN', name: 'Simplified Chinese', label: '简体中文' },
+  { code: 'ja', name: 'Japanese', label: '日语 (日本語)' },
+  { code: 'ko', name: 'Korean', label: '韩语 (한국어)' },
+  { code: 'es', name: 'Spanish', label: '西班牙语 (Español)' },
+  { code: 'fr', name: 'French', label: '法语 (Français)' },
+  { code: 'de', name: 'German', label: '德语 (Deutsch)' },
+  { code: 'ru', name: 'Russian', label: '俄语 (Русский)' },
+]
+
+function int16ToBase64(int16Array) {
+  const bytes = new Uint8Array(int16Array.buffer, int16Array.byteOffset, int16Array.byteLength)
+  let binary = ''
+  const chunk = 0x8000
+  for (let i = 0; i < bytes.length; i += chunk) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunk))
+  }
+  return btoa(binary)
+}
+
+function base64ToInt16(base64) {
+  const binary = atob(base64)
+  const bytes = new Uint8Array(binary.length)
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i)
+  }
+  return new Int16Array(bytes.buffer)
+}
+
+function parseSampleRate(mimeType) {
+  const match = /rate=(\d+)/i.exec(mimeType ?? '')
+  return match ? Number(match[1]) : 24000
+}
+
+export class GeminiLiveClient {
+  #ws = null
+  #url
+  #model
+  #targetLanguage
+  #listeners = new Map()
+  #ready = false
+
+  constructor({ wsPath, model, targetLanguage }) {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    this.#url = `${proto}//${location.host}${wsPath}`
+    this.#model = model
+    this.#targetLanguage = targetLanguage
+  }
+
+  on(event, fn) {
+    if (!this.#listeners.has(event)) this.#listeners.set(event, [])
+    this.#listeners.get(event).push(fn)
+    return () => {
+      const list = this.#listeners.get(event)
+      if (!list) return
+      const idx = list.indexOf(fn)
+      if (idx >= 0) list.splice(idx, 1)
+    }
+  }
+
+  #emit(event, payload) {
+    for (const fn of this.#listeners.get(event) ?? []) fn(payload)
+  }
+
+  #buildSetup() {
+    if (this.#model === 'gemini-4-live') {
+      const lang = TARGET_LANGUAGES.find((l) => l.code === this.#targetLanguage)
+      const langDesc = lang ? `${lang.name} (${lang.code})` : this.#targetLanguage
+      return {
+        setup: {
+          model: 'models/gemini-4-live',
+          generationConfig: {
+            responseModalities: ['AUDIO'],
+            // gemini-4-live rejects thinkingBudget on v1beta; thinkingLevel MINIMAL keeps latency low
+            thinkingConfig: { thinkingLevel: 'MINIMAL' },
+          },
+          systemInstruction: {
+            parts: [
+              {
+                text: `You are a simultaneous speech interpreter. Translate everything the speaker says into ${langDesc} immediately and concisely. Output only the translated speech without commentary or answers.`,
+              },
+            ],
+          },
+          inputAudioTranscription: {},
+          outputAudioTranscription: {},
+        },
+      }
+    }
+
+    return {
+      setup: {
+        model: 'models/gemini-4-live-translate',
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          // v1beta requires translationConfig nested inside generationConfig
+          translationConfig: {
+            targetLanguageCode: this.#targetLanguage,
+            echoTargetLanguage: false,
+          },
+        },
+        inputAudioTranscription: {},
+        outputAudioTranscription: {},
+      },
+    }
+  }
+
+  open() {
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(this.#url)
+      this.#ws = ws
+      let settled = false
+
+      const fail = (err) => {
+        if (settled) return
+        settled = true
+        reject(err)
+      }
+
+      ws.addEventListener('open', () => {
+        ws.send(JSON.stringify(this.#buildSetup()))
+      })
+
+      ws.addEventListener('message', async (ev) => {
+        let raw = ev.data
+        if (raw instanceof Blob) raw = await raw.text()
+        else if (raw instanceof ArrayBuffer) raw = new TextDecoder().decode(raw)
+
+        let msg
+        try {
+          msg = JSON.parse(raw)
+        } catch {
+          return
+        }
+
+        if (msg.setupComplete) {
+          this.#ready = true
+          if (!settled) {
+            settled = true
+            resolve()
+          }
+          return
+        }
+
+        const sc = msg.serverContent
+        if (!sc) return
+
+        if (sc.inputTranscription?.text) {
+          this.#emit('inputTranscript', {
+            text: sc.inputTranscription.text,
+            finished: Boolean(sc.inputTranscription.finished),
+          })
+        }
+
+        if (sc.outputTranscription?.text) {
+          this.#emit('outputTranscript', {
+            text: sc.outputTranscription.text,
+            finished: Boolean(sc.outputTranscription.finished),
+          })
+        }
+
+        for (const part of sc.modelTurn?.parts ?? []) {
+          if (part.inlineData?.data) {
+            this.#emit('audio', {
+              pcm16: base64ToInt16(part.inlineData.data),
+              sampleRate: parseSampleRate(part.inlineData.mimeType),
+            })
+          }
+        }
+
+        if (sc.turnComplete) {
+          this.#emit('turnComplete', {})
+        }
+      })
+
+      ws.addEventListener('error', () => {
+        const err = new Error('WebSocket connection error')
+        fail(err)
+        this.#emit('error', err)
+      })
+
+      ws.addEventListener('close', (ev) => {
+        this.#ready = false
+        if (!settled) {
+          fail(new Error(`WebSocket closed (${ev.code}) ${ev.reason || ''}`.trim()))
+        }
+        this.#emit('closed', { code: ev.code, reason: ev.reason || '' })
+      })
+    })
+  }
+
+  sendPcm16(int16Slice) {
+    if (!this.#ws || this.#ws.readyState !== WebSocket.OPEN || !this.#ready) return
+    this.#ws.send(
+      JSON.stringify({
+        realtimeInput: {
+          audio: {
+            data: int16ToBase64(int16Slice),
+            mimeType: 'audio/pcm;rate=16000',
+          },
+        },
+      }),
+    )
+  }
+
+  endAudioStream() {
+    if (!this.#ws || this.#ws.readyState !== WebSocket.OPEN || !this.#ready) return
+    this.#ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }))
+  }
+
+  close() {
+    this.#ready = false
+    if (!this.#ws) return
+    try {
+      this.#ws.close(1000, 'client closed')
+    } catch {
+      // Ignore close failure
+    }
+    this.#ws = null
+  }
+}
