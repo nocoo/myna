@@ -5,6 +5,18 @@ export const el = {
   conn: $('[data-conn]'),
   presetPicker: $('[data-preset]'),
   presetStrip: $('[data-preset-strip]'),
+  historyStrip: $('[data-history-strip]'),
+  mediaTabBtns: [...document.querySelectorAll('[data-media-tab]')],
+  tabPresetsCount: $('[data-tab-presets-count]'),
+  tabHistoryCount: $('[data-tab-history-count]'),
+  historyTrigger: $('[data-action="toggle-history"]'),
+  historyCount: $('[data-history-count]'),
+  historyPopover: $('[data-history-popover]'),
+  historyCap: $('[data-history-cap]'),
+  historyFilter: $('[data-history-filter]'),
+  historyClear: $('[data-action="clear-history"]'),
+  historyEmpty: $('[data-history-empty]'),
+  historyList: $('[data-history-list]'),
   ytForm: $('[data-yt-form]'),
   ytInput: $('[data-yt-input]'),
   targetLang: $('[data-target-lang]'),
@@ -84,11 +96,39 @@ function dbToPct(db) {
 }
 
 let renderedPresetsKey = ''
+let renderedHistoryListKey = ''
+let renderedHistoryStripKey = ''
 let renderedLangKey = ''
 let renderedSegCount = -1
 let prevStreamTextKey = ''
 let cachedEnvelopeId = ''
 let cachedEnvelope = []
+
+function fmtRelativeTime(ts) {
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return '刚刚'
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`
+  const d = new Date(ts)
+  const mm = String(d.getMonth() + 1).padStart(2, '0')
+  const dd = String(d.getDate()).padStart(2, '0')
+  const hh = String(d.getHours()).padStart(2, '0')
+  const mi = String(d.getMinutes()).padStart(2, '0')
+  return `${mm}-${dd} ${hh}:${mi}`
+}
+
+export function positionHistoryPopover() {
+  const trigger = el.historyTrigger
+  const pop = el.historyPopover
+  if (!trigger || !pop || pop.hidden) return
+  const rect = trigger.getBoundingClientRect()
+  const popWidth = Math.min(440, window.innerWidth - 20)
+  const left = Math.max(10, Math.min(rect.right - popWidth, window.innerWidth - popWidth - 10))
+  const top = Math.min(rect.bottom + 8, window.innerHeight - 160)
+  pop.style.width = `${popWidth}px`
+  pop.style.left = `${Math.round(left)}px`
+  pop.style.top = `${Math.round(top)}px`
+}
 
 function getWaveEnvelope(seedId, count) {
   const key = `${seedId}:${count}`
@@ -207,6 +247,108 @@ export function renderView(state) {
         )
       })
       .join('')
+  }
+
+  const history = state.history ?? []
+  const historyMax = state.historyMax ?? 50
+  const currentId = state.currentVideo?.videoId ?? ''
+
+  el.tabPresetsCount.textContent = String(state.presets.length)
+  el.tabHistoryCount.textContent = String(history.length)
+  el.historyCount.textContent = `${history.length}/${historyMax}`
+  el.historyTrigger.setAttribute('aria-expanded', state.historyPopoverOpen ? 'true' : 'false')
+  el.historyTrigger.classList.toggle('open', state.historyPopoverOpen)
+
+  const isHistoryTab = state.mediaTab === 'history'
+  for (const btn of el.mediaTabBtns) {
+    const active = btn.dataset.mediaTab === state.mediaTab
+    btn.classList.toggle('active', active)
+    btn.setAttribute('aria-selected', active ? 'true' : 'false')
+  }
+  el.presetStrip.hidden = isHistoryTab
+  el.historyStrip.hidden = !isHistoryTab
+
+  const stripKey = `${history.map((h) => `${h.videoId}:${h.playedAt}`).join('|')}@${currentId}@${isHistoryTab ? 1 : 0}`
+  if (stripKey !== renderedHistoryStripKey) {
+    renderedHistoryStripKey = stripKey
+    if (history.length === 0) {
+      el.historyStrip.innerHTML =
+        `<div class="history-strip-empty">暂无最近播放记录，开始播放任意视频后将自动收录（最多保留 ${historyMax} 条）。</div>`
+    } else {
+      el.historyStrip.innerHTML = history
+        .map((item) => {
+          const active = item.videoId === currentId ? ' active' : ''
+          const langBadge = item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT'
+          const thumb = item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`
+          return (
+            `<button type="button" class="preset-card${active}" data-history-card-id="${esc(item.videoId)}">` +
+            `<div class="preset-thumb"><img src="${esc(thumb)}" alt="${esc(item.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
+            `<span class="preset-title">${esc(item.title)}</span>` +
+            `<span class="preset-meta">${esc(item.channel)} · ${esc(fmtRelativeTime(item.playedAt))}</span>` +
+            `</button>`
+          )
+        })
+        .join('')
+    }
+  }
+
+  el.historyPopover.hidden = !state.historyPopoverOpen
+  if (state.historyPopoverOpen) {
+    positionHistoryPopover()
+    if (document.activeElement !== el.historyFilter && el.historyFilter.value !== state.historyFilter) {
+      el.historyFilter.value = state.historyFilter
+    }
+    el.historyCap.textContent = `${history.length} / ${historyMax}`
+    el.historyClear.hidden = history.length === 0
+
+    const filterText = (state.historyFilter || '').trim().toLowerCase()
+    const filtered = filterText
+      ? history.filter(
+          (item) =>
+            item.title.toLowerCase().includes(filterText) ||
+            item.channel.toLowerCase().includes(filterText) ||
+            item.videoId.toLowerCase().includes(filterText),
+        )
+      : history
+
+    el.historyEmpty.hidden = filtered.length > 0
+    el.historyList.hidden = filtered.length === 0
+    if (filtered.length === 0) {
+      el.historyEmpty.textContent =
+        history.length === 0
+          ? `暂无播放记录。播放或载入任意 YouTube 视频后会自动保存在本地（上限 ${historyMax} 条）。`
+          : '没有匹配的最近播放记录。'
+    }
+
+    const listKey = `${history.map((h) => `${h.videoId}:${h.playedAt}`).join('|')}@${currentId}@${filterText}`
+    if (listKey !== renderedHistoryListKey) {
+      renderedHistoryListKey = listKey
+      el.historyList.innerHTML = filtered
+        .map((item) => {
+          const active = item.videoId === currentId ? ' active' : ''
+          const langBadge = item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT'
+          const thumb =
+            item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`
+          return (
+            `<div class="history-row${active}">` +
+            `<button type="button" class="history-pick" data-history-id="${esc(item.videoId)}">` +
+            `<div class="history-thumb"><img src="${esc(thumb)}" alt="${esc(item.title)}" loading="lazy" /></div>` +
+            `<div class="history-info">` +
+            `<span class="history-item-title">${esc(item.title)}</span>` +
+            `<span class="history-item-meta">${esc(item.channel)} · ${esc(fmtRelativeTime(item.playedAt))}</span>` +
+            `</div>` +
+            `<span class="history-lang">${langBadge}</span>` +
+            `</button>` +
+            `<button type="button" class="history-remove" data-remove-history="${esc(item.videoId)}" aria-label="移除记录">` +
+            `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">` +
+            `<path d="M18 6 6 18M6 6l12 12" />` +
+            `</svg>` +
+            `</button>` +
+            `</div>`
+          )
+        })
+        .join('')
+    }
   }
 
   if (document.activeElement !== el.ytInput && state.youtubeInput && el.ytInput.value !== state.youtubeInput) {

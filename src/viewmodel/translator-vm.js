@@ -1,5 +1,13 @@
 import { DualStreamAudioEngine } from '../models/audio-engine.js'
 import { GeminiLiveClient, TARGET_LANGUAGES } from '../models/gemini-live-client.js'
+import {
+  HISTORY_STORAGE_KEY,
+  MAX_HISTORY_ITEMS,
+  clearHistoryVideos,
+  loadHistory,
+  recordHistoryVideo,
+  removeHistoryVideo,
+} from '../models/history-store.js'
 
 const SENTENCE_END_RE = /[。？！.?!]\s*$/
 const HUD_HOLD_MS = 3500
@@ -20,6 +28,10 @@ export class TranslatorViewModel {
   #youtubeInput = ''
   #currentVideo = null
   #loadingVideo = false
+  #history = loadHistory()
+  #mediaTab = 'presets'
+  #historyPopoverOpen = false
+  #historyFilter = ''
 
   #targetLanguage = 'zh-CN'
   #manualLanguageLocked = false
@@ -56,6 +68,12 @@ export class TranslatorViewModel {
     this.#videoEl = videoEl
     this.#audio = new DualStreamAudioEngine(videoEl)
     this.#wireMediaEvents()
+    window.addEventListener('storage', (ev) => {
+      if (!ev.key || ev.key === HISTORY_STORAGE_KEY) {
+        this.#history = loadHistory()
+        this.#notify()
+      }
+    })
   }
 
   #wireMediaEvents() {
@@ -123,6 +141,11 @@ export class TranslatorViewModel {
       youtubeInput: this.#youtubeInput,
       currentVideo: this.#currentVideo,
       loadingVideo: this.#loadingVideo,
+      history: this.#history,
+      historyMax: MAX_HISTORY_ITEMS,
+      mediaTab: this.#mediaTab,
+      historyPopoverOpen: this.#historyPopoverOpen,
+      historyFilter: this.#historyFilter,
       videoReadyState: this.#audio.readyState,
       languages: TARGET_LANGUAGES,
       targetLanguage: this.#targetLanguage,
@@ -165,13 +188,14 @@ export class TranslatorViewModel {
     ])
     this.#config = config
     this.#presets = presetsRes.presets ?? []
+    this.#history = loadHistory()
     if (!config.ready) {
       this.#setPhase('error', '未检测到 GEMINI_API_KEY 或 ~/.config/magpie/providers.json')
       return
     }
     const first = this.#presets[0]
     if (first) {
-      await this.loadYoutubeUrl(first.videoId, { autoPlay: false })
+      await this.loadYoutubeUrl(first.videoId, { autoPlay: false, recordHistory: false })
     } else {
       this.#setPhase('idle')
     }
@@ -338,7 +362,12 @@ export class TranslatorViewModel {
     await this.start()
   }
 
-  async loadYoutubeUrl(rawInput, { autoPlay = false } = {}) {
+  #recordVideo(video = this.#currentVideo) {
+    if (!video?.videoId) return
+    this.#history = recordHistoryVideo(video, this.#history)
+  }
+
+  async loadYoutubeUrl(rawInput, { autoPlay = false, recordHistory = false } = {}) {
     const input = String(rawInput ?? '').trim()
     if (!input) return
     const wasPlaying = this.#audio.playing
@@ -373,6 +402,7 @@ export class TranslatorViewModel {
       this.#hudHoldUntil = 0
 
       this.#audio.loadStream(data.streamUrl)
+      if (recordHistory) this.#recordVideo(data)
       this.#loadingVideo = false
       this.#setPhase('idle')
 
@@ -417,6 +447,7 @@ export class TranslatorViewModel {
       this.#setPhase('error', `视频播放启动失败: ${err.message}`)
       return
     }
+    this.#recordVideo(this.#currentVideo)
     this.#setPhase('streaming')
     cancelAnimationFrame(this.#raf)
     this.#raf = requestAnimationFrame(this.#loop)
@@ -515,6 +546,51 @@ export class TranslatorViewModel {
   setRate(rate) {
     this.#rate = rate
     this.#audio.setRate(rate)
+    this.#notify()
+  }
+
+  setMediaTab(tab) {
+    const next = tab === 'history' ? 'history' : 'presets'
+    if (next === this.#mediaTab) return
+    this.#mediaTab = next
+    this.#notify()
+  }
+
+  toggleHistoryPopover(force) {
+    const next = typeof force === 'boolean' ? force : !this.#historyPopoverOpen
+    if (next === this.#historyPopoverOpen) return
+    this.#historyPopoverOpen = next
+    if (!next) this.#historyFilter = ''
+    this.#notify()
+  }
+
+  closeHistoryPopover() {
+    if (!this.#historyPopoverOpen) return
+    this.#historyPopoverOpen = false
+    this.#historyFilter = ''
+    this.#notify()
+  }
+
+  setHistoryFilter(query) {
+    this.#historyFilter = String(query ?? '')
+    this.#notify()
+  }
+
+  async selectHistoryVideo(videoId) {
+    if (!videoId) return
+    this.#historyPopoverOpen = false
+    this.#historyFilter = ''
+    const wasPlaying = this.#audio.playing
+    await this.loadYoutubeUrl(videoId, { autoPlay: wasPlaying, recordHistory: true })
+  }
+
+  removeHistoryItem(videoId) {
+    this.#history = removeHistoryVideo(videoId, this.#history)
+    this.#notify()
+  }
+
+  clearHistory() {
+    this.#history = clearHistoryVideos()
     this.#notify()
   }
 }

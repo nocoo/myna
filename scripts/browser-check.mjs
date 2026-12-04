@@ -100,6 +100,8 @@ const snapshot = () =>
 try {
   await send('Runtime.enable')
   await send('Page.enable')
+  await evaluate(`localStorage.removeItem('gemini-live-yt-history-v1')`)
+  await send('Page.reload', { ignoreCache: true })
   for (let i = 0; i < 40; i++) {
     const ready = await evaluate(`document.querySelectorAll('[data-preset-id]').length >= 5 && document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-video-title]').textContent.includes('黄仁勋')`)
     if (ready) break
@@ -147,6 +149,123 @@ try {
 
   if (s2.targetLang !== 'en' || s2.readyState < 2 || s2.played < 4 || s2.frames < 30 || s2.ttsSec <= 0 || errors.length > 0) {
     throw new Error(`Preset switch assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
+  }
+
+  const liveHistory = await evaluate(`({
+    items: JSON.parse(localStorage.getItem('gemini-live-yt-history-v1') || '[]').map(x => x.videoId),
+    badge: document.querySelector('[data-history-count]').textContent.trim(),
+  })`)
+  console.log('Live history after 2 plays:', JSON.stringify(liveHistory))
+  if (
+    liveHistory.items.length !== 2 ||
+    liveHistory.items[0] !== 'KRk_QW2vnlo' ||
+    liveHistory.items[1] !== 'oFK5wiVn1oI' ||
+    liveHistory.badge !== '2/50'
+  ) {
+    throw new Error(`Expected 2 recent items in order, got ${JSON.stringify(liveHistory)}`)
+  }
+
+  await evaluate(`(() => {
+    const base = Date.now()
+    const items = Array.from({ length: 53 }, (_, i) => {
+      let videoId = 'vid_' + String(i).padStart(7, '0')
+      let title = 'Archived Session #' + (i + 1)
+      let channel = 'Channel ' + ((i % 7) + 1)
+      let lang = i % 3 === 0 ? 'zh' : 'en'
+      if (i === 30) {
+        videoId = 'Ea6ajW5hcCY'
+        title = 'Demis Hassabis 专访：DeepMind 与 AGI 路线'
+        channel = 'Wall Street Journal'
+        lang = 'en'
+      } else if (i === 40) {
+        videoId = 'oFK5wiVn1oI'
+        title = '黄仁勋参议院听证：参议员当面激烈质询（完整交锋）'
+        channel = 'Forbes Breaking News'
+        lang = 'en'
+      }
+      return {
+        videoId,
+        title,
+        subtitle: '',
+        channel,
+        tag: 'YouTube 视频',
+        thumbnailUrl: 'https://i.ytimg.com/vi/oFK5wiVn1oI/mqdefault.jpg',
+        watchUrl: 'https://www.youtube.com/watch?v=' + videoId,
+        lang,
+        playedAt: base - i * 60000,
+      }
+    })
+    localStorage.setItem('gemini-live-yt-history-v1', JSON.stringify(items))
+  })()`)
+
+  await send('Page.reload', { ignoreCache: true })
+  for (let i = 0; i < 40; i++) {
+    const ready = await evaluate(`document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-history-count]').textContent.trim() === '50/50'`)
+    if (ready) break
+    await sleep(250)
+  }
+
+  const cappedCount = await evaluate(`JSON.parse(localStorage.getItem('gemini-live-yt-history-v1') || '[]').length`)
+  if (cappedCount !== 50) throw new Error(`Expected localStorage cap at 50, got ${cappedCount}`)
+
+  await evaluate(`document.querySelector('[data-action="toggle-history"]').click()`)
+  await sleep(150)
+
+  const popCheck = await evaluate(`(() => {
+    const pop = document.querySelector('[data-history-popover]')
+    const rect = pop.getBoundingClientRect()
+    return {
+      hidden: pop.hidden,
+      rows: document.querySelectorAll('[data-history-id]').length,
+      inBounds: rect.left >= 0 && rect.top >= 0 && rect.right <= window.innerWidth && rect.bottom <= window.innerHeight,
+    }
+  })()`)
+  console.log('History popover check:', JSON.stringify(popCheck))
+  if (popCheck.hidden || popCheck.rows !== 50 || !popCheck.inBounds) {
+    throw new Error(`History popover assertion failed: ${JSON.stringify(popCheck)}`)
+  }
+
+  await evaluate(`document.querySelector('[data-history-id="Ea6ajW5hcCY"]').click()`)
+  for (let i = 0; i < 30; i++) {
+    const picked = await evaluate(`document.querySelector('[data-video-title]').textContent.includes('Demis') || document.querySelector('[data-video-title]').textContent.includes('DeepMind')`)
+    if (picked) break
+    await sleep(250)
+  }
+
+  const afterPick = await evaluate(`(() => {
+    const arr = JSON.parse(localStorage.getItem('gemini-live-yt-history-v1') || '[]')
+    return {
+      popHidden: document.querySelector('[data-history-popover]').hidden,
+      title: document.querySelector('[data-video-title]').textContent,
+      topId: arr[0]?.videoId,
+      len: arr.length,
+      uniqueLen: new Set(arr.map(x => x.videoId)).size,
+    }
+  })()`)
+  console.log('After picking history video:', JSON.stringify(afterPick))
+  if (!afterPick.popHidden || afterPick.topId !== 'Ea6ajW5hcCY' || afterPick.len !== 50 || afterPick.uniqueLen !== 50) {
+    throw new Error(`History pick promotion failed: ${JSON.stringify(afterPick)}`)
+  }
+
+  await evaluate(`document.querySelector('[data-media-tab="history"]').click()`)
+  await sleep(150)
+  const stripCheck = await evaluate(`(() => {
+    const strip = document.querySelector('[data-history-strip]')
+    const studioH = Math.round(document.querySelector('.studio').getBoundingClientRect().height)
+    return {
+      stripHidden: strip.hidden,
+      cards: document.querySelectorAll('[data-history-card-id]').length,
+      studioH,
+      winH: window.innerHeight,
+    }
+  })()`)
+  console.log('History strip check:', JSON.stringify(stripCheck))
+  if (stripCheck.stripHidden || stripCheck.cards !== 50 || Math.abs(stripCheck.studioH - stripCheck.winH) > 2) {
+    throw new Error(`History strip assertion failed: ${JSON.stringify(stripCheck)}`)
+  }
+
+  if (errors.length > 0) {
+    throw new Error(`Console errors detected: ${JSON.stringify(errors)}`)
   }
 
   console.log('browser-check PASSED')

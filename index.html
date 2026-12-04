@@ -22,22 +22,40 @@
           <span class="brand-sub">实时语音同传</span>
         </div>
 
-        <form class="yt-form" data-yt-form>
-          <span class="yt-icon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
+        <div class="topbar-media">
+          <form class="yt-form" data-yt-form>
+            <span class="yt-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
+              </svg>
+            </span>
+            <input
+              type="text"
+              class="yt-input"
+              data-yt-input
+              aria-label="YouTube 视频链接或 ID"
+              placeholder="粘贴任意 YouTube 链接或 11 位 Video ID…"
+              spellcheck="false"
+            />
+            <button class="yt-load-btn" data-action="load-yt" type="submit">载入</button>
+          </form>
+
+          <button
+            class="history-trigger"
+            data-action="toggle-history"
+            type="button"
+            aria-expanded="false"
+            aria-haspopup="dialog"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M12 7v5l3.2 2" />
             </svg>
-          </span>
-          <input
-            type="text"
-            class="yt-input"
-            data-yt-input
-            aria-label="YouTube 视频链接或 ID"
-            placeholder="粘贴任意 YouTube 链接或 11 位 Video ID…"
-            spellcheck="false"
-          />
-          <button class="yt-load-btn" data-action="load-yt" type="submit">载入</button>
-        </form>
+            <span>最近播放</span>
+            <span class="history-count" data-history-count>0/50</span>
+          </button>
+        </div>
 
         <div class="tally">
           <span class="tally-dot" data-status-dot></span>
@@ -128,11 +146,21 @@
 
           <div class="preset-section">
             <div class="preset-head">
-              <span class="section-code">现场录像</span>
+              <div class="media-tabs" data-media-tabs role="tablist" aria-label="视频列表切换">
+                <button type="button" class="media-tab active" data-media-tab="presets" role="tab" aria-selected="true">
+                  <span>精选录像</span>
+                  <i data-tab-presets-count>5</i>
+                </button>
+                <button type="button" class="media-tab" data-media-tab="history" role="tab" aria-selected="false">
+                  <span>最近播放</span>
+                  <i data-tab-history-count>0</i>
+                </button>
+              </div>
               <span class="head-line" aria-hidden="true"></span>
               <span class="preset-current" data-video-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</span>
             </div>
             <div class="preset-strip" data-preset-strip></div>
+            <div class="history-strip" data-history-strip hidden></div>
             <select data-preset aria-label="YouTube 预设视频" hidden></select>
           </div>
         </section>
@@ -244,6 +272,30 @@
           </div>
         </aside>
       </main>
+
+      <div class="history-popover" data-history-popover role="dialog" aria-label="最近播放记录" hidden>
+        <div class="history-pop-head">
+          <div class="history-pop-top">
+            <div class="history-pop-title-group">
+              <span class="history-pop-title">最近播放</span>
+              <span class="history-cap" data-history-cap>0 / 50</span>
+            </div>
+            <button type="button" class="history-clear-btn" data-action="clear-history" hidden>清空记录</button>
+          </div>
+          <input
+            type="search"
+            class="history-search"
+            data-history-filter
+            placeholder="搜索标题、频道或 Video ID…"
+            aria-label="筛选最近播放"
+            spellcheck="false"
+          />
+        </div>
+        <div class="history-empty" data-history-empty>
+          暂无播放记录。播放或载入任意 YouTube 视频后会自动保存在本地（上限 50 条）。
+        </div>
+        <div class="history-list" data-history-list hidden></div>
+      </div>
     </div>
     <script type="module" src="/src/main.js"></script>
   </body>
