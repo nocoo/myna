@@ -115,13 +115,14 @@ export function renderView(state) {
       .join('')
 
     el.presetStrip.innerHTML = state.presets
-      .map((p) => {
+      .map((p, idx) => {
         const active = p.videoId === state.selectedPresetId ? ' active' : ''
         const langBadge = p.lang === 'zh' ? '中文' : 'EN'
+        const slot = String(idx + 1).padStart(2, '0')
         const thumb = `https://i.ytimg.com/vi/${encodeURIComponent(p.videoId)}/mqdefault.jpg`
         return (
           `<button type="button" class="preset-card${active}" data-preset-id="${esc(p.videoId)}">` +
-          `<div class="preset-thumb"><img src="${thumb}" alt="" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
+          `<div class="preset-thumb"><img src="${thumb}" alt="${esc(p.title)}" loading="lazy" /><span class="preset-slot">${slot}</span><span class="preset-lang">${langBadge}</span></div>` +
           `<span class="preset-title">${esc(p.title)}</span>` +
           `<span class="preset-meta">${esc(p.tag || p.channel)}</span>` +
           `</button>`

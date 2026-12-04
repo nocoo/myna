@@ -3,30 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Gemini 4 Live · 实时语音同传工作台</title>
+    <title>YT // 2035 · Gemini 4 Live 轨道同传终端</title>
   </head>
   <body>
     <div class="studio">
       <header class="topbar">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 20 20" fill="none">
-              <rect x="2" y="6" width="2.2" height="8" rx="1.1" fill="currentColor" opacity="0.55" />
-              <rect x="6.2" y="3" width="2.2" height="14" rx="1.1" fill="currentColor" />
-              <rect x="10.4" y="5" width="2.2" height="10" rx="1.1" fill="#38bdf8" />
-              <rect x="14.6" y="2" width="2.2" height="16" rx="1.1" fill="#10b981" />
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+              <path d="M2 5V2h3M18 5V2h-3M2 15v3h3M18 15v3h-3" stroke="currentColor" stroke-width="1.3" />
+              <path d="M8 6.5v7l6-3.5-6-3.5Z" fill="currentColor" />
             </svg>
           </span>
-          <span class="brand-name">Gemini 4 Live</span>
-          <span class="brand-sub">实时语音同传</span>
+          <span class="brand-name">YT // 2035</span>
+          <span class="brand-rule" aria-hidden="true"></span>
+          <span class="brand-sub">ORBITAL INTERPRETATION DECK</span>
+          <span class="brand-coord">CH.01 · 24KHZ</span>
         </div>
 
         <form class="yt-form" data-yt-form>
-          <span class="yt-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M21.6 7.2a2.9 2.9 0 0 0-2-2C17.8 4.7 12 4.7 12 4.7s-5.8 0-7.6.5a2.9 2.9 0 0 0-2 2C2 9 2 12 2 12s0 3 .4 4.8a2.9 2.9 0 0 0 2 2c1.8.5 7.6.5 7.6.5s5.8 0 7.6-.5a2.9 2.9 0 0 0 2-2c.4-1.8.4-4.8.4-4.8s0-3-.4-4.8ZM10 15.1V8.9l5.2 3.1-5.2 3.1Z" />
-            </svg>
-          </span>
+          <span class="yt-prefix">STREAM //</span>
           <input
             type="text"
             class="yt-input"
@@ -35,7 +31,7 @@
             placeholder="粘贴任意 YouTube 链接或 11 位 Video ID…"
             spellcheck="false"
           />
-          <button class="yt-load-btn" data-action="load-yt" type="submit">载入视频</button>
+          <button class="yt-load-btn" data-action="load-yt" type="submit">LOAD ↵</button>
         </form>
 
         <div class="tally">
@@ -50,6 +46,16 @@
             <div class="video-viewport">
               <video data-video playsinline preload="none"></video>
 
+              <div class="hud-reticles" aria-hidden="true">
+                <span class="reticle tl"></span>
+                <span class="reticle tr"></span>
+                <span class="reticle bl"></span>
+                <span class="reticle br"></span>
+                <svg class="ruler-top" width="84" height="8" viewBox="0 0 84 8" fill="none">
+                  <path d="M0 4h84M12 1v6M24 2v4M36 2v4M42 0v8M48 2v4M60 2v4M72 1v6" stroke="currentColor" stroke-width="1" />
+                </svg>
+              </div>
+
               <div class="video-poster" data-video-poster>
                 <img
                   class="poster-img"
@@ -59,14 +65,25 @@
                 />
                 <div class="poster-scrim"></div>
                 <div class="poster-top">
-                  <span class="poster-tag" data-video-tag>国会质询 · 12.03</span>
+                  <div class="poster-feed">
+                    <span class="poster-index">FEED // 01</span>
+                    <span class="poster-tag" data-video-tag>国会质询 · 12.03</span>
+                  </div>
                   <span class="poster-channel" data-poster-channel>Forbes Breaking News</span>
                 </div>
+
                 <button class="poster-play" data-action="hero-play" type="button" aria-label="开始同传播放">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-                    <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+                  <svg class="play-ring" width="84" height="84" viewBox="0 0 84 84" fill="none" aria-hidden="true">
+                    <circle cx="42" cy="42" r="40" stroke="currentColor" stroke-width="1" stroke-dasharray="3 4" opacity="0.65" />
+                    <path d="M42 0v6M42 78v6M0 42h6M78 42h6" stroke="currentColor" stroke-width="1.2" />
                   </svg>
+                  <span class="play-core">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5.5v13l10.5-6.5L8 5.5Z" />
+                    </svg>
+                  </span>
                 </button>
+
                 <div class="poster-bottom">
                   <h2 class="poster-title" data-poster-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</h2>
                   <p class="poster-sub" data-poster-sub></p>
@@ -90,6 +107,7 @@
               </button>
               <span class="time-readout" data-time>0:00</span>
               <div class="progress-bar" data-progress-bar role="slider" aria-label="播放进度" tabindex="0">
+                <div class="progress-ticks" aria-hidden="true"></div>
                 <div class="progress-buffered" data-progress-buffered></div>
                 <div class="progress-played" data-progress-played></div>
               </div>
@@ -104,7 +122,7 @@
 
               <a class="ext-link" data-video-link href="https://www.youtube.com" target="_blank" rel="noreferrer">
                 <span data-video-channel>YouTube</span>
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="M7 17 17 7M9 7h8v8" />
                 </svg>
               </a>
@@ -113,7 +131,8 @@
 
           <div class="preset-section">
             <div class="preset-head">
-              <span>现场录像库</span>
+              <span class="section-code">ARCHIVE FEEDS</span>
+              <span class="head-line" aria-hidden="true"></span>
               <span class="preset-current" data-video-title>黄仁勋参议院听证：参议员当面激烈质询（完整交锋）</span>
             </div>
             <div class="preset-strip" data-preset-strip></div>
@@ -123,6 +142,11 @@
 
         <aside class="console-col">
           <div class="console-card">
+            <div class="section-rule">
+              <span>CONTROL MATRIX // AUDIO ROUTING</span>
+              <span class="head-line" aria-hidden="true"></span>
+            </div>
+
             <div class="console-top-row">
               <button class="btn-primary" data-action="toggle" type="button">开始同传播放</button>
               <button class="btn-ghost" data-action="restart" type="button">重来</button>
@@ -140,26 +164,26 @@
                   <button type="button" data-mode="translated">仅听译音</button>
                   <button type="button" data-mode="balanced">双轨原声</button>
                 </div>
-                <span class="duck-pill" data-duck-badge hidden>闪避中</span>
+                <span class="duck-pill" data-duck-badge hidden>DUCKING // 闪避中</span>
               </div>
 
               <div class="faders-pair">
                 <div class="fader-cell">
                   <div class="fader-top">
-                    <span>原声</span>
+                    <span>CH-A · 原声</span>
                     <span class="fader-nums"><i class="db-num" data-source-db>-90dB</i><b data-source-vol-value>85%</b></span>
                   </div>
                   <input type="range" min="0" max="100" step="5" value="85" data-source-vol aria-label="原声音量" />
-                  <div class="meter-track"><i data-source-level></i></div>
+                  <div class="meter-track"><i data-source-level></i><span class="meter-segments" aria-hidden="true"></span></div>
                 </div>
 
                 <div class="fader-cell">
                   <div class="fader-top">
-                    <span>译音</span>
+                    <span>CH-B · 译音</span>
                     <span class="fader-nums"><i class="db-num" data-translated-db>-90dB</i><b data-translated-vol-value>100%</b></span>
                   </div>
                   <input type="range" min="0" max="150" step="5" value="100" data-translated-vol aria-label="译音音量" />
-                  <div class="meter-track"><i data-translated-level data-kind="live"></i></div>
+                  <div class="meter-track"><i data-translated-level data-kind="live"></i><span class="meter-segments" aria-hidden="true"></span></div>
                 </div>
               </div>
             </div>
@@ -168,39 +192,58 @@
           <div class="stream-card">
             <div class="stream-head">
               <div class="stream-title-group">
-                <span class="stream-title">实时双语同传流</span>
+                <span class="stream-title">NEURAL STREAM</span>
                 <span class="route-pill" data-translated-label>简体中文</span>
                 <span class="caption-badge" data-translated-badge>等待语音</span>
               </div>
               <div class="stream-metrics">
-                <span>首音 <b data-stat-latency>—</b></span>
-                <span>译音 <b data-stat-tts-sec>0.0s</b></span>
+                <span>TTFA <b data-stat-latency>—</b></span>
+                <span>OUT <b data-stat-tts-sec>0.0s</b></span>
                 <span class="seg-count" data-seg-count>0 段</span>
               </div>
             </div>
 
             <div class="stream-scroll" data-stream-scroll>
               <div class="stream-empty" data-timeline-empty>
+                <svg class="topology-svg" viewBox="0 0 420 56" fill="none" aria-hidden="true">
+                  <rect x="1" y="14" width="96" height="28" stroke="currentColor" stroke-opacity="0.35" />
+                  <text x="49" y="32" text-anchor="middle" fill="currentColor" font-size="10" font-family="Oxanium, monospace">YT // 16KHZ</text>
+                  <path d="M97 28h54M124 22v12" stroke="currentColor" stroke-opacity="0.45" />
+                  <path d="m147 24 6 4-6 4" stroke="currentColor" stroke-opacity="0.7" />
+                  <rect x="155" y="8" width="110" height="40" stroke="currentColor" stroke-opacity="0.85" />
+                  <path d="M155 14h6M259 14h6M155 42h6M259 42h6" stroke="currentColor" />
+                  <text x="210" y="32" text-anchor="middle" fill="currentColor" font-size="10.5" font-weight="600" font-family="Oxanium, monospace">GEMINI-4 CORE</text>
+                  <path d="M265 28h54M292 22v12" stroke="currentColor" stroke-opacity="0.45" />
+                  <path d="m315 24 6 4-6 4" stroke="currentColor" stroke-opacity="0.7" />
+                  <rect x="323" y="14" width="96" height="28" stroke="currentColor" stroke-opacity="0.35" />
+                  <text x="371" y="32" text-anchor="middle" fill="currentColor" font-size="10" font-family="Oxanium, monospace">RING // 24KHZ</text>
+                </svg>
                 <div class="empty-route" data-empty-route>English Speech → 简体中文 · 24 kHz 连续环形缓冲</div>
-                <p>点击播放后，原音识别与目标语言同传字幕将在同一时间轴连续流式滚动呈现，不再跨栏跳动或突然清屏。</p>
+                <p>启动播放后，原始声学听写与目标语言同传将在同一时间轴内连续流式输出，完成句自动锁入上方历史节点。</p>
               </div>
 
-              <ol class="segments" data-segments hidden></ol>
+              <div class="timeline-track">
+                <ol class="segments" data-segments hidden></ol>
 
-              <div class="live-turn" data-translated-card hidden>
-                <div class="live-turn-meta">
-                  <span class="live-turn-dot"></span>
-                  <span data-source-badge>实时同步</span>
+                <div class="live-turn" data-translated-card hidden>
+                  <div class="live-turn-meta">
+                    <svg class="wave-bars" width="14" height="12" viewBox="0 0 14 12" fill="currentColor" aria-hidden="true">
+                      <rect class="bar b1" x="1" y="4" width="2" height="4" />
+                      <rect class="bar b2" x="6" y="1" width="2" height="10" />
+                      <rect class="bar b3" x="11" y="3" width="2" height="6" />
+                    </svg>
+                    <span data-source-badge>实时同步</span>
+                  </div>
+                  <div class="live-turn-src" data-live-source></div>
+                  <div class="live-turn-dst" data-live-translated></div>
                 </div>
-                <div class="live-turn-src" data-live-source></div>
-                <div class="live-turn-dst" data-live-translated></div>
               </div>
             </div>
 
             <div class="stream-footer">
-              <span>进度 <b data-stat-played>0.0s</b></span>
-              <span>上行 <b data-stat-sent>0.0s</b> (<b data-stat-frames>0</b> 帧)</span>
-              <span>下行 <b data-stat-chunks>0</b> 块</span>
+              <span>POS <b data-stat-played>0.0s</b></span>
+              <span>UP <b data-stat-sent>0.0s</b> · <b data-stat-frames>0</b> FRM</span>
+              <span>RX <b data-stat-chunks>0</b> PKT</span>
             </div>
           </div>
         </aside>
