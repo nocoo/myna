@@ -1,13 +1,28 @@
 export const TARGET_LANGUAGES = [
-  { code: 'en', name: 'English', label: '英语 (English)' },
-  { code: 'zh-CN', name: 'Simplified Chinese', label: '简体中文' },
-  { code: 'ja', name: 'Japanese', label: '日语 (日本語)' },
-  { code: 'ko', name: 'Korean', label: '韩语 (한국어)' },
-  { code: 'es', name: 'Spanish', label: '西班牙语 (Español)' },
-  { code: 'fr', name: 'French', label: '法语 (Français)' },
-  { code: 'de', name: 'German', label: '德语 (Deutsch)' },
-  { code: 'ru', name: 'Russian', label: '俄语 (Русский)' },
+  { code: 'en', name: 'English', label: '英语 (English)', accent: 'General American English as spoken by a native US news anchor' },
+  { code: 'zh-CN', name: 'Simplified Chinese', label: '简体中文', accent: 'Standard Mandarin (Putonghua) as spoken by a mainland China CCTV news anchor, 标准普通话，字正腔圆' },
+  { code: 'ja', name: 'Japanese', label: '日语 (日本語)', accent: 'Standard Tokyo Japanese (標準語) as spoken by an NHK announcer' },
+  { code: 'ko', name: 'Korean', label: '韩语 (한국어)', accent: 'Standard Seoul Korean (표준어) as spoken by a KBS news anchor' },
+  { code: 'es', name: 'Spanish', label: '西班牙语 (Español)', accent: 'neutral native Spanish as spoken by a professional news anchor' },
+  { code: 'fr', name: 'French', label: '法语 (Français)', accent: 'standard Parisian French as spoken by a native news anchor' },
+  { code: 'de', name: 'German', label: '德语 (Deutsch)', accent: 'standard High German (Hochdeutsch) as spoken by a native news anchor' },
+  { code: 'ru', name: 'Russian', label: '俄语 (Русский)', accent: 'standard Moscow Russian as spoken by a native news anchor' },
 ]
+
+// Engine profiles shown in the model picker; "native" swaps the voice-preserving clone for a prebuilt native voice
+export const ENGINE_PROFILES = {
+  'gemini-4-live-translate': { model: 'gemini-4-live-translate', voice: null },
+  'gemini-4-live-translate-native': { model: 'gemini-4-live-translate', voice: 'Charon' },
+  'gemini-4-live': { model: 'gemini-4-live', voice: null },
+}
+
+function accentInstruction(lang) {
+  if (!lang) return ''
+  return (
+    `Speak every translated sentence in ${lang.accent}. ` +
+    `Use native pronunciation, tones and intonation of ${lang.name}; never carry over the source speaker's foreign accent, rhythm or stress patterns.`
+  )
+}
 
 function int16ToBase64(int16Array) {
   const bytes = new Uint8Array(int16Array.buffer, int16Array.byteOffset, int16Array.byteLength)
@@ -70,8 +85,14 @@ export class GeminiLiveClient {
   }
 
   #buildSetup() {
-    if (this.#model === 'gemini-4-live') {
-      const lang = TARGET_LANGUAGES.find((l) => l.code === this.#targetLanguage)
+    const profile = ENGINE_PROFILES[this.#model] ?? ENGINE_PROFILES['gemini-4-live-translate']
+    const lang = TARGET_LANGUAGES.find((l) => l.code === this.#targetLanguage)
+    const accent = accentInstruction(lang)
+    const speechConfig = profile.voice
+      ? { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: profile.voice } } } }
+      : {}
+
+    if (profile.model === 'gemini-4-live') {
       const langDesc = lang ? `${lang.name} (${lang.code})` : this.#targetLanguage
       return {
         setup: {
@@ -80,11 +101,12 @@ export class GeminiLiveClient {
             responseModalities: ['AUDIO'],
             // gemini-4-live rejects thinkingBudget on v1beta; thinkingLevel MINIMAL keeps latency low
             thinkingConfig: { thinkingLevel: 'MINIMAL' },
+            ...speechConfig,
           },
           systemInstruction: {
             parts: [
               {
-                text: `You are a simultaneous speech interpreter. Translate everything the speaker says into ${langDesc} immediately and concisely. Output only the translated speech without commentary or answers.`,
+                text: `You are a simultaneous speech interpreter. Translate everything the speaker says into ${langDesc} immediately and concisely. Output only the translated speech without commentary or answers. ${accent}`,
               },
             ],
           },
@@ -104,7 +126,9 @@ export class GeminiLiveClient {
             targetLanguageCode: this.#targetLanguage,
             echoTargetLanguage: false,
           },
+          ...speechConfig,
         },
+        systemInstruction: { parts: [{ text: accent }] },
         inputAudioTranscription: {},
         outputAudioTranscription: {},
       },

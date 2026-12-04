@@ -13,7 +13,7 @@ import {
 const LOCAL_WS_PATH = '/gemini/live'
 const UPSTREAM_HOST = 'generativelanguage.googleapis.com'
 const UPSTREAM_PATH = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
-const MODELS = ['gemini-4-live-translate', 'gemini-4-live']
+const MODELS = ['gemini-4-live-translate', 'gemini-4-live-translate-native', 'gemini-4-live']
 
 function resolveApiKey(env) {
   const fromEnv = env.GEMINI_API_KEY || env.GOOGLE_API_KEY

@@ -12,7 +12,7 @@ Live product demonstrators, engineering presenters, and multilingual viewers sho
 
 ## Product Purpose
 
-Stream any YouTube video directly in the browser while delivering low-latency simultaneous voice translation and synchronized bilingual transcript archiving via Gemini 4 Live models (`gemini-4-live-translate` and `gemini-4-live`). Success means immediate first-glance visual authority during live demos, effortless one-click preset switching, unmistakable live voice activity feedback, and high-density single-screen control without scrolling away from the video stage.
+Stream any YouTube video directly in the browser while delivering low-latency simultaneous voice translation and synchronized bilingual transcript archiving via Gemini 4 Live models (`gemini-4-live-translate` with voice-preserving or prebuilt native voice, and `gemini-4-live`). Every session asks for the target language's standard native accent (e.g. 普通话 for zh-CN). Success means immediate first-glance visual authority during live demos, effortless one-click preset switching, unmistakable live voice activity feedback, and high-density single-screen control without scrolling away from the video stage.
 
 ## Positioning
 
