@@ -2,13 +2,21 @@ import './style.css'
 import {
   el,
   positionHistoryPopover,
+  positionShortcutsPopover,
   renderView,
   setHoverScrubRatio,
+  setShortcutsOpen,
+  setTelemetryOpen,
+  setTheaterMode,
   updateScrubTooltip,
 } from './view/ui.js'
 import { TranslatorViewModel } from './viewmodel/translator-vm.js'
 
 const vm = new TranslatorViewModel(el.video)
+
+let theaterMode = false
+let shortcutsOpen = false
+let telemetryOpen = false
 
 vm.subscribe((snap) => renderView(snap))
 
@@ -37,7 +45,28 @@ el.ytForm.addEventListener('submit', (ev) => {
 
 el.historyTrigger.addEventListener('click', (ev) => {
   ev.stopPropagation()
+  if (shortcutsOpen) {
+    shortcutsOpen = false
+    setShortcutsOpen(false)
+  }
   vm.toggleHistoryPopover()
+})
+
+el.theaterToggle?.addEventListener('click', () => {
+  theaterMode = !theaterMode
+  setTheaterMode(theaterMode)
+})
+
+el.shortcutsTrigger?.addEventListener('click', (ev) => {
+  ev.stopPropagation()
+  vm.closeHistoryPopover()
+  shortcutsOpen = !shortcutsOpen
+  setShortcutsOpen(shortcutsOpen)
+})
+
+el.telemetryToggle?.addEventListener('click', () => {
+  telemetryOpen = !telemetryOpen
+  setTelemetryOpen(telemetryOpen)
 })
 
 el.historyFilter.addEventListener('input', () => {
@@ -71,14 +100,26 @@ el.historyStrip.addEventListener('click', (ev) => {
 })
 
 document.addEventListener('click', (ev) => {
-  if (el.historyPopover.hidden) return
-  if (el.historyPopover.contains(ev.target) || el.historyTrigger.contains(ev.target)) return
-  vm.closeHistoryPopover()
+  if (!el.historyPopover.hidden) {
+    if (!el.historyPopover.contains(ev.target) && !el.historyTrigger.contains(ev.target)) {
+      vm.closeHistoryPopover()
+    }
+  }
+  if (shortcutsOpen && el.shortcutsPopover && el.shortcutsTrigger) {
+    if (!el.shortcutsPopover.contains(ev.target) && !el.shortcutsTrigger.contains(ev.target)) {
+      shortcutsOpen = false
+      setShortcutsOpen(false)
+    }
+  }
 })
 
 document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Escape') {
     vm.closeHistoryPopover()
+    if (shortcutsOpen) {
+      shortcutsOpen = false
+      setShortcutsOpen(false)
+    }
     return
   }
   if (ev.target.closest('input, select, textarea, button, a, [data-progress-bar]')) return
@@ -91,11 +132,31 @@ document.addEventListener('keydown', (ev) => {
   } else if (ev.key === 'ArrowRight') {
     ev.preventDefault()
     void vm.seekByOffset(5)
+  } else if (ev.key === '/') {
+    ev.preventDefault()
+    el.ytInput.focus()
+    el.ytInput.select()
+  } else if (ev.key === 't' || ev.key === 'T') {
+    ev.preventDefault()
+    theaterMode = !theaterMode
+    setTheaterMode(theaterMode)
+  } else if (ev.key === '?') {
+    ev.preventDefault()
+    vm.closeHistoryPopover()
+    shortcutsOpen = !shortcutsOpen
+    setShortcutsOpen(shortcutsOpen)
+  } else if (ev.key === 'm' || ev.key === 'M') {
+    ev.preventDefault()
+    const modes = ['duck', 'translated', 'balanced']
+    const cur = vm.snapshot().mixMode
+    const next = modes[(modes.indexOf(cur) + 1) % modes.length]
+    vm.setMixMode(next)
   }
 })
 
 window.addEventListener('resize', () => {
   if (!el.historyPopover.hidden) positionHistoryPopover()
+  if (shortcutsOpen) positionShortcutsPopover()
 })
 
 el.targetLang.addEventListener('change', () => vm.setTargetLanguage(el.targetLang.value))

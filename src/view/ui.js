@@ -1,6 +1,7 @@
 const $ = (sel) => document.querySelector(sel)
 
 export const el = {
+  studio: $('[data-studio]'),
   statusDot: $('[data-status-dot]'),
   conn: $('[data-conn]'),
   presetPicker: $('[data-preset]'),
@@ -17,6 +18,14 @@ export const el = {
   historyClear: $('[data-action="clear-history"]'),
   historyEmpty: $('[data-history-empty]'),
   historyList: $('[data-history-list]'),
+  theaterToggle: $('[data-action="toggle-theater"]'),
+  theaterExpandIcon: $('[data-action="toggle-theater"] .icon-expand'),
+  theaterCollapseIcon: $('[data-action="toggle-theater"] .icon-collapse'),
+  shortcutsTrigger: $('[data-action="toggle-shortcuts"]'),
+  shortcutsPopover: $('[data-shortcuts-popover]'),
+  telemetryToggle: $('[data-action="toggle-telemetry"]'),
+  telemetryDrawer: $('[data-telemetry-drawer]'),
+  scopeCanvas: $('[data-scope-canvas]'),
   ytForm: $('[data-yt-form]'),
   ytInput: $('[data-yt-input]'),
   targetLang: $('[data-target-lang]'),
@@ -74,6 +83,9 @@ export const el = {
   ttsSec: $('[data-stat-tts-sec]'),
   frames: $('[data-stat-frames]'),
   chunks: $('[data-stat-chunks]'),
+  underruns: $('[data-stat-underruns]'),
+  rateStat: $('[data-stat-rate]'),
+  readyStat: $('[data-stat-ready]'),
   time: $('[data-time]'),
   duration: $('[data-duration]'),
   progressBar: $('[data-progress-bar]'),
@@ -92,6 +104,8 @@ const PHASE_MAP = {
   closed: ['连接关闭', 'idle'],
   error: ['连接异常', 'error'],
 }
+
+const READY_LABELS = ['空载', '元数据', '首帧', '可播', '就绪']
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -158,6 +172,46 @@ export function positionHistoryPopover() {
   pop.style.top = `${Math.round(top)}px`
 }
 
+export function positionShortcutsPopover() {
+  const trigger = el.shortcutsTrigger
+  const pop = el.shortcutsPopover
+  if (!trigger || !pop || pop.hidden) return
+  const rect = trigger.getBoundingClientRect()
+  const popWidth = 264
+  const left = Math.max(10, Math.min(rect.right - popWidth, window.innerWidth - popWidth - 10))
+  const top = Math.min(rect.bottom + 8, window.innerHeight - 220)
+  pop.style.left = `${Math.round(left)}px`
+  pop.style.top = `${Math.round(top)}px`
+}
+
+export function setTheaterMode(enabled) {
+  if (!el.studio || !el.theaterToggle) return
+  el.studio.classList.toggle('theater-mode', enabled)
+  el.theaterToggle.setAttribute('aria-pressed', enabled ? 'true' : 'false')
+  if (el.theaterExpandIcon) el.theaterExpandIcon.hidden = enabled
+  if (el.theaterCollapseIcon) el.theaterCollapseIcon.hidden = !enabled
+  if (lastRenderedState) {
+    requestAnimationFrame(() => drawWaveformScrubber(lastRenderedState))
+  }
+}
+
+export function setShortcutsOpen(open) {
+  if (!el.shortcutsPopover || !el.shortcutsTrigger) return
+  el.shortcutsPopover.hidden = !open
+  el.shortcutsTrigger.setAttribute('aria-expanded', open ? 'true' : 'false')
+  el.shortcutsTrigger.classList.toggle('open', open)
+  if (open) positionShortcutsPopover()
+}
+
+export function setTelemetryOpen(open) {
+  if (!el.telemetryDrawer || !el.telemetryToggle) return
+  el.telemetryDrawer.hidden = !open
+  el.telemetryToggle.setAttribute('aria-expanded', open ? 'true' : 'false')
+  if (open && lastRenderedState) {
+    drawLiveScope(lastRenderedState)
+  }
+}
+
 function getWaveEnvelope(seedId, count) {
   const key = `${seedId}:${count}`
   if (key === cachedEnvelopeId) return cachedEnvelope
@@ -173,7 +227,7 @@ function getWaveEnvelope(seedId, count) {
     h ^= h >>> 17
     h ^= h << 5
     const r = ((h >>> 0) % 1000) / 1000
-    const wave = 0.32 + 0.48 * Math.abs(Math.sin(i * 0.27 + r * 1.4)) + 0.2 * r
+    const wave = 0.28 + 0.5 * Math.abs(Math.sin(i * 0.27 + r * 1.4)) + 0.22 * r
     bars.push(Math.min(0.95, wave))
   }
   cachedEnvelope = bars
@@ -185,7 +239,7 @@ function drawWaveformScrubber(state) {
   if (!canvas) return
   const dpr = window.devicePixelRatio || 1
   const cssW = canvas.clientWidth || 360
-  const cssH = canvas.clientHeight || 32
+  const cssH = canvas.clientHeight || 34
   if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
     canvas.width = Math.round(cssW * dpr)
     canvas.height = Math.round(cssH * dpr)
@@ -194,7 +248,7 @@ function drawWaveformScrubber(state) {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, cssW, cssH)
 
-  const barGap = 4.5
+  const barGap = 4
   const barW = 2
   const count = Math.max(24, Math.floor(cssW / barGap))
   const mid = cssH / 2
@@ -211,20 +265,19 @@ function drawWaveformScrubber(state) {
     const ratio = i / count
     let amp = env[i]
 
-    // Blend live audio waveform near the playhead during active playback
     if (liveWave && Math.abs(ratio - playedRatio) < 0.14) {
       const idx = Math.min(liveWave.length - 1, Math.floor((i % 32) * (liveWave.length / 32)))
       const liveBoost = Math.min(0.45, Math.abs(liveWave[idx]) * 2.2)
       amp = Math.min(0.98, amp * 0.55 + 0.25 + liveBoost)
     }
 
-    const h = Math.max(3, amp * (cssH - 6))
+    const h = Math.max(3, amp * (cssH - 8))
     if (x <= playedX) {
-      ctx.fillStyle = state.speechReceiving ? 'rgba(102, 179, 149, 0.9)' : 'rgba(130, 173, 201, 0.9)'
+      ctx.fillStyle = state.speechReceiving ? 'rgba(43, 227, 160, 0.92)' : 'rgba(77, 166, 255, 0.92)'
     } else if (ratio <= bufferedRatio) {
-      ctx.fillStyle = 'rgba(236, 238, 242, 0.26)'
+      ctx.fillStyle = 'rgba(245, 247, 250, 0.26)'
     } else {
-      ctx.fillStyle = 'rgba(236, 238, 242, 0.11)'
+      ctx.fillStyle = 'rgba(245, 247, 250, 0.11)'
     }
 
     ctx.beginPath()
@@ -232,12 +285,12 @@ function drawWaveformScrubber(state) {
     ctx.fill()
   }
 
-  ctx.fillStyle = '#eceef2'
+  ctx.fillStyle = state.speechReceiving ? '#2BE3A0' : '#F5F7FA'
   ctx.fillRect(Math.max(0, Math.min(cssW - 2, playedX)), 2, 1.5, cssH - 4)
 
   if (hoverScrubRatio !== null && !state.scrubbing && state.duration > 0) {
     const hoverX = Math.max(1, Math.min(cssW - 2, hoverScrubRatio * cssW))
-    ctx.fillStyle = 'rgba(236, 238, 242, 0.36)'
+    ctx.fillStyle = 'rgba(245, 247, 250, 0.42)'
     ctx.fillRect(hoverX, 3, 1, cssH - 6)
   }
 
@@ -248,12 +301,57 @@ function drawWaveformScrubber(state) {
     ctx.save()
     ctx.beginPath()
     ctx.arc(knobX, mid, radius, 0, Math.PI * 2)
-    ctx.fillStyle = state.speechReceiving ? '#83cca9' : '#f3f5f8'
-    ctx.shadowColor = state.speechReceiving ? 'rgba(102, 179, 149, 0.7)' : 'rgba(130, 173, 201, 0.75)'
+    ctx.fillStyle = state.speechReceiving ? '#2BE3A0' : '#F5F7FA'
+    ctx.shadowColor = state.speechReceiving ? 'rgba(43, 227, 160, 0.65)' : 'rgba(77, 166, 255, 0.7)'
     ctx.shadowBlur = activeScrub ? 8 : 4
     ctx.fill()
     ctx.restore()
   }
+}
+
+function drawWaveTrace(ctx, samples, cssW, cssH, color, gain = 1) {
+  if (!samples || samples.length === 0) return
+  ctx.beginPath()
+  ctx.strokeStyle = color
+  ctx.lineWidth = 1.5
+  const mid = cssH / 2
+  const len = samples.length
+  for (let i = 0; i < len; i++) {
+    const x = (i / (len - 1)) * cssW
+    const y = mid - Math.max(-1, Math.min(1, samples[i] * gain)) * (mid - 5)
+    if (i === 0) ctx.moveTo(x, y)
+    else ctx.lineTo(x, y)
+  }
+  ctx.stroke()
+}
+
+function drawLiveScope(state) {
+  const canvas = el.scopeCanvas
+  if (!canvas || el.telemetryDrawer?.hidden) return
+  const dpr = window.devicePixelRatio || 1
+  const cssW = canvas.clientWidth || 380
+  const cssH = canvas.clientHeight || 54
+  if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
+    canvas.width = Math.round(cssW * dpr)
+    canvas.height = Math.round(cssH * dpr)
+  }
+  const ctx = canvas.getContext('2d')
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.clearRect(0, 0, cssW, cssH)
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)'
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(0, cssH * 0.5)
+  ctx.lineTo(cssW, cssH * 0.5)
+  ctx.moveTo(0, cssH * 0.25)
+  ctx.lineTo(cssW, cssH * 0.25)
+  ctx.moveTo(0, cssH * 0.75)
+  ctx.lineTo(cssW, cssH * 0.75)
+  ctx.stroke()
+
+  drawWaveTrace(ctx, state.sourceWave, cssW, cssH, 'rgba(77, 166, 255, 0.78)', 1.8)
+  drawWaveTrace(ctx, state.translatedWave, cssW, cssH, 'rgba(43, 227, 160, 0.92)', 1.8)
 }
 
 function scrollStreamToBottomIfPinned() {
@@ -271,6 +369,13 @@ export function renderView(state) {
   el.conn.textContent = state.phaseDetail || label
   el.conn.dataset.kind = kind
   el.statusDot.dataset.kind = kind
+
+  const voiceEnergy = state.speechReceiving
+    ? Math.max(0.25, Math.min(1, (state.translatedDb + 55) / 45))
+    : 0
+  if (el.studio) {
+    el.studio.style.setProperty('--voice-energy', voiceEnergy.toFixed(2))
+  }
 
   const presetsKey = `${state.presets.map((p) => p.videoId).join('|')}@${state.selectedPresetId}`
   if (presetsKey !== renderedPresetsKey) {
@@ -290,8 +395,10 @@ export function renderView(state) {
         return (
           `<button type="button" class="preset-card${active}" data-preset-id="${esc(p.videoId)}">` +
           `<div class="preset-thumb"><img src="${thumb}" alt="${esc(p.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
+          `<div class="preset-info">` +
           `<span class="preset-title">${esc(p.title)}</span>` +
           `<span class="preset-meta">${esc(p.tag || p.channel)}</span>` +
+          `</div>` +
           `</button>`
         )
       })
@@ -332,8 +439,10 @@ export function renderView(state) {
           return (
             `<button type="button" class="preset-card${active}" data-history-card-id="${esc(item.videoId)}">` +
             `<div class="preset-thumb"><img src="${esc(thumb)}" alt="${esc(item.title)}" loading="lazy" /><span class="preset-lang">${langBadge}</span></div>` +
+            `<div class="preset-info">` +
             `<span class="preset-title">${esc(item.title)}</span>` +
             `<span class="preset-meta">${esc(item.channel)} · ${esc(fmtRelativeTime(item.playedAt))}</span>` +
+            `</div>` +
             `</button>`
           )
         })
@@ -517,8 +626,12 @@ export function renderView(state) {
   }
   el.duckBadge.hidden = !state.isDucking
 
-  el.sourceVolVal.textContent = `${Math.round(state.sourceVolume * 100)}%`
-  el.translatedVolVal.textContent = `${Math.round(state.translatedVolume * 100)}%`
+  const sourcePct = Math.round(state.sourceVolume * 100)
+  const translatedPct = Math.round(state.translatedVolume * 100)
+  el.sourceVolVal.textContent = `${sourcePct}%`
+  el.translatedVolVal.textContent = `${translatedPct}%`
+  el.sourceVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, sourcePct))}%`)
+  el.translatedVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, (translatedPct / 150) * 100))}%`)
 
   el.sourceDb.textContent = `${state.sourceDb.toFixed(0)} dB`
   el.sourceLevel.style.width = `${dbToPct(state.sourceDb).toFixed(1)}%`
@@ -532,6 +645,10 @@ export function renderView(state) {
   el.frames.textContent = String(state.uplinkFrames)
   el.chunks.textContent = String(state.downlinkChunks)
 
+  if (el.underruns) el.underruns.textContent = String(state.underruns ?? 0)
+  if (el.rateStat) el.rateStat.textContent = `${state.rate}×`
+  if (el.readyStat) el.readyStat.textContent = READY_LABELS[state.videoReadyState] ?? String(state.videoReadyState)
+
   el.time.textContent = fmtTime(state.position)
   el.duration.textContent = state.duration ? fmtTime(state.duration) : '--:--'
   el.progressBar.classList.toggle('scrubbing', Boolean(state.scrubbing))
@@ -541,4 +658,5 @@ export function renderView(state) {
   el.progressBar.setAttribute('aria-valuenow', String(durInt ? posInt : 0))
   el.progressBar.setAttribute('aria-valuetext', `${fmtTime(state.position)} / ${state.duration ? fmtTime(state.duration) : '--:--'}`)
   drawWaveformScrubber(state)
+  drawLiveScope(state)
 }
