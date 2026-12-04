@@ -84,6 +84,7 @@ export const el = {
   frames: $('[data-stat-frames]'),
   chunks: $('[data-stat-chunks]'),
   underruns: $('[data-stat-underruns]'),
+  jitterStat: $('[data-stat-jitter]'),
   rateStat: $('[data-stat-rate]'),
   readyStat: $('[data-stat-ready]'),
   time: $('[data-time]'),
@@ -148,6 +149,10 @@ const PHASE_MAP = {
 }
 
 const READY_LABELS = ['空载', '元数据', '首帧', '可播', '就绪']
+
+function setText(node, value) {
+  if (node && node.textContent !== value) node.textContent = value
+}
 
 const esc = (s) =>
   String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
@@ -414,7 +419,7 @@ function scrollStreamToBottomIfPinned() {
 export function renderView(state) {
   lastRenderedState = state
   const [label, kind] = PHASE_MAP[state.phase] ?? PHASE_MAP.idle
-  el.conn.textContent = state.phaseDetail || label
+  setText(el.conn, state.phaseDetail || label)
   el.conn.dataset.kind = kind
   el.statusDot.dataset.kind = kind
 
@@ -454,9 +459,9 @@ export function renderView(state) {
   const historyMax = state.historyMax ?? 50
   const currentId = state.currentVideo?.videoId ?? ''
 
-  el.tabPresetsCount.textContent = String(state.presets.length)
-  el.tabHistoryCount.textContent = String(history.length)
-  el.historyCount.textContent = `${history.length}/${historyMax}`
+  setText(el.tabPresetsCount, String(state.presets.length))
+  setText(el.tabHistoryCount, String(history.length))
+  setText(el.historyCount, `${history.length}/${historyMax}`)
   el.historyTrigger.setAttribute('aria-expanded', state.historyPopoverOpen ? 'true' : 'false')
   el.historyTrigger.classList.toggle('open', state.historyPopoverOpen)
 
@@ -498,7 +503,7 @@ export function renderView(state) {
     if (document.activeElement !== el.historyFilter && el.historyFilter.value !== state.historyFilter) {
       el.historyFilter.value = state.historyFilter
     }
-    el.historyCap.textContent = `${history.length} / ${historyMax}`
+    setText(el.historyCap, `${history.length} / ${historyMax}`)
     el.historyClear.hidden = history.length === 0
 
     const filterText = (state.historyFilter || '').trim().toLowerCase()
@@ -556,13 +561,13 @@ export function renderView(state) {
   }
 
   if (state.currentVideo) {
-    el.videoTitle.textContent = state.currentVideo.title
-    el.videoChannel.textContent = state.currentVideo.channel
+    setText(el.videoTitle, state.currentVideo.title)
+    setText(el.videoChannel, state.currentVideo.channel)
     el.videoLink.href = state.currentVideo.watchUrl
-    el.posterTitle.textContent = state.currentVideo.title
-    el.posterSub.textContent = state.currentVideo.subtitle || ''
-    el.posterChannel.textContent = state.currentVideo.channel
-    el.videoTag.textContent = state.currentVideo.tag || 'YouTube 视频'
+    setText(el.posterTitle, state.currentVideo.title)
+    setText(el.posterSub, state.currentVideo.subtitle || '')
+    setText(el.posterChannel, state.currentVideo.channel)
+    setText(el.videoTag, state.currentVideo.tag || 'YouTube 视频')
     const posterSrc = state.currentVideo.thumbnailUrl
     if (el.posterImg.dataset.base !== posterSrc) {
       el.posterImg.dataset.base = posterSrc
@@ -586,8 +591,8 @@ export function renderView(state) {
   el.videoHud.hidden = !hasHud
   if (hasHud) {
     el.hudSource.hidden = !state.hudSourceText
-    el.hudSource.textContent = state.hudSourceText
-    el.hudTranslated.textContent = state.hudTranslatedText || '…'
+    setText(el.hudSource, state.hudSourceText)
+    setText(el.hudTranslated, state.hudTranslatedText || '…')
   }
 
   const langKey = `${state.languages.map((l) => l.code).join('|')}@${state.targetLanguage}`
@@ -607,7 +612,7 @@ export function renderView(state) {
   const langLabel = langObj ? langObj.label : state.targetLanguage
   const chNo = channelNo(state, state.targetLanguage)
   const chName = langObj ? nativeName(langObj) : state.targetLanguage
-  el.translatedLabel.textContent = chName
+  setText(el.translatedLabel, chName)
 
   const padKey = `${state.languages.map((l) => l.code).join('|')}`
   if (padKey !== renderedPadKey) {
@@ -630,20 +635,19 @@ export function renderView(state) {
     btn.tabIndex = on ? 0 : -1
     btn.dataset.speaking = on && state.speechReceiving ? '1' : '0'
   }
-  el.floorLang.textContent = state.currentVideo?.lang === 'zh' ? 'ZH' : 'EN'
+  setText(el.floorLang, state.currentVideo?.lang === 'zh' ? 'ZH' : 'EN')
   el.floorKey.dataset.live = state.playing && state.sourceDb > -55 ? '1' : '0'
-  el.channelStatus.textContent = `CH ${chNo} · ${chName}${state.speechReceiving ? ' · 播出中' : ''}`
+  setText(el.channelStatus, `CH ${chNo} · ${chName}${state.speechReceiving ? ' · 播出中' : ''}`)
   el.channelStatus.dataset.live = state.speechReceiving ? '1' : '0'
-  el.hudChannel.textContent = `CH ${chNo} · ${chName}`
+  setText(el.hudChannel, `CH ${chNo} · ${chName}`)
   const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
-  el.emptyRoute.textContent = `${srcLangLabel} → ${langLabel} · 实时双语声流`
+  setText(el.emptyRoute, `${srcLangLabel} → ${langLabel} · 实时双语声流`)
 
-  el.sourceBadge.textContent = state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落'
-  el.translatedBadge.textContent = state.speechReceiving
-    ? '正在配音'
-    : state.playing
-      ? '监听中'
-      : '等待语音'
+  setText(el.sourceBadge, state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落')
+  setText(
+    el.translatedBadge,
+    state.speechReceiving ? '正在配音' : state.playing ? '监听中' : '等待语音',
+  )
   el.translatedBadge.dataset.active = state.speechReceiving ? '1' : '0'
   el.liveTurn.dataset.speaking = state.speechReceiving ? '1' : '0'
 
@@ -656,7 +660,7 @@ export function renderView(state) {
 
   if (state.segments.length !== renderedSegCount) {
     renderedSegCount = state.segments.length
-    el.segCount.textContent = `${state.segments.length} 段`
+    setText(el.segCount, `${state.segments.length} 段`)
     el.segments.innerHTML = state.segments
       .map(
         (seg) =>
@@ -668,10 +672,13 @@ export function renderView(state) {
   }
 
   if (hasLiveTurn) {
-    el.liveSource.textContent = state.sourceLive || '…'
-    el.liveTranslated.innerHTML = state.translatedLive
-      ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
-      : '<span class="caret"></span>'
+    setText(el.liveSource, state.sourceLive || '…')
+    if (el.liveTranslated.dataset.text !== state.translatedLive || !el.liveTranslated.firstChild) {
+      el.liveTranslated.dataset.text = state.translatedLive
+      el.liveTranslated.innerHTML = state.translatedLive
+        ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
+        : '<span class="caret"></span>'
+    }
   }
 
   const streamKey = `${state.segments.length}|${state.sourceLive.length}|${state.translatedLive.length}`
@@ -683,15 +690,18 @@ export function renderView(state) {
   el.toggle.dataset.playing = isPlayingOrStarting ? '1' : '0'
   el.togglePlayIcon.hidden = isPlayingOrStarting
   el.togglePauseIcon.hidden = !isPlayingOrStarting
-  el.toggleLabel.textContent = state.starting
-    ? '连接同传中…'
-    : state.playing
-      ? '暂停同传'
-      : state.phase === 'done'
-        ? '重新播放'
-        : state.hasSession || state.hasPlayed
-          ? '继续同传'
-          : '开始同传播放'
+  setText(
+    el.toggleLabel,
+    state.starting
+      ? '连接同传中…'
+      : state.playing
+        ? '暂停同传'
+        : state.phase === 'done'
+          ? '重新播放'
+          : state.hasSession || state.hasPlayed
+            ? '继续同传'
+            : '开始同传播放',
+  )
 
   el.mini.dataset.playing = isPlayingOrStarting ? '1' : '0'
   el.mini.setAttribute('aria-label', isPlayingOrStarting ? '暂停' : '播放')
@@ -708,29 +718,32 @@ export function renderView(state) {
 
   const sourcePct = Math.round(state.sourceVolume * 100)
   const translatedPct = Math.round(state.translatedVolume * 100)
-  el.sourceVolVal.textContent = `${sourcePct}%`
-  el.translatedVolVal.textContent = `${translatedPct}%`
+  setText(el.sourceVolVal, `${sourcePct}%`)
+  setText(el.translatedVolVal, `${translatedPct}%`)
   el.sourceVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, sourcePct))}%`)
   el.translatedVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, (translatedPct / 150) * 100))}%`)
 
-  el.sourceDb.textContent = `${state.sourceDb.toFixed(0)} dB`
+  setText(el.sourceDb, `${state.sourceDb.toFixed(0)} dB`)
   el.sourceLevel.style.width = `${dbToPct(state.sourceDb).toFixed(1)}%`
-  el.translatedDb.textContent = `${state.translatedDb.toFixed(0)} dB`
+  setText(el.translatedDb, `${state.translatedDb.toFixed(0)} dB`)
   el.translatedLevel.style.width = `${dbToPct(state.translatedDb).toFixed(1)}%`
 
-  el.played.textContent = `${state.position.toFixed(1)}s`
-  el.sent.textContent = `${state.sentSec.toFixed(1)}s`
-  el.latency.textContent = state.firstVoiceLatencyMs == null ? '—' : `${state.firstVoiceLatencyMs} ms`
-  el.ttsSec.textContent = `${state.translatedAudioSec.toFixed(1)}s`
-  el.frames.textContent = String(state.uplinkFrames)
-  el.chunks.textContent = String(state.downlinkChunks)
+  setText(el.played, `${state.position.toFixed(1)}s`)
+  setText(el.sent, `${state.sentSec.toFixed(1)}s`)
+  setText(el.latency, state.firstVoiceLatencyMs == null ? '—' : `${state.firstVoiceLatencyMs} ms`)
+  setText(el.ttsSec, `${state.translatedAudioSec.toFixed(1)}s`)
+  setText(el.frames, String(state.uplinkFrames))
+  setText(el.chunks, String(state.downlinkChunks))
 
-  if (el.underruns) el.underruns.textContent = String(state.underruns ?? 0)
-  if (el.rateStat) el.rateStat.textContent = `${state.rate}×`
-  if (el.readyStat) el.readyStat.textContent = READY_LABELS[state.videoReadyState] ?? String(state.videoReadyState)
+  if (el.underruns) setText(el.underruns, String(state.underruns ?? 0))
+  if (el.jitterStat && state.jitterBuffer) {
+    setText(el.jitterStat, `${state.jitterBuffer.bufferedMs} / ${state.jitterBuffer.targetMs} ms`)
+  }
+  if (el.rateStat) setText(el.rateStat, `${state.rate}×`)
+  if (el.readyStat) setText(el.readyStat, READY_LABELS[state.videoReadyState] ?? String(state.videoReadyState))
 
-  el.time.textContent = fmtTime(state.position)
-  el.duration.textContent = state.duration ? fmtTime(state.duration) : '--:--'
+  setText(el.time, fmtTime(state.position))
+  setText(el.duration, state.duration ? fmtTime(state.duration) : '--:--')
   el.progressBar.classList.toggle('scrubbing', Boolean(state.scrubbing))
   const durInt = Math.round(state.duration || 0)
   const posInt = Math.round(state.position || 0)

@@ -62,6 +62,7 @@ export class TranslatorViewModel {
   #segments = []
 
   #raf = 0
+  #notifyQueued = false
   #subscribers = new Set()
   #starting = false
   #hasPlayed = false
@@ -144,8 +145,8 @@ export class TranslatorViewModel {
 
     this.#videoEl.addEventListener('loadedmetadata', () => this.#notify())
     this.#videoEl.addEventListener('durationchange', () => this.#notify())
-    this.#videoEl.addEventListener('progress', () => this.#notify())
-    this.#videoEl.addEventListener('timeupdate', () => this.#notify())
+    this.#videoEl.addEventListener('progress', () => this.#scheduleNotify())
+    this.#videoEl.addEventListener('timeupdate', () => this.#scheduleNotify())
     this.#videoEl.addEventListener('seeked', () => this.#notify())
 
     this.#videoEl.addEventListener('ended', () => {
@@ -165,6 +166,16 @@ export class TranslatorViewModel {
     this.#subscribers.add(fn)
     fn(this.snapshot())
     return () => this.#subscribers.delete(fn)
+  }
+
+  // High-frequency sources (audio chunks, transcripts, media progress) render at most once per frame
+  #scheduleNotify() {
+    if (this.#raf || this.#notifyQueued) return
+    this.#notifyQueued = true
+    requestAnimationFrame(() => {
+      this.#notifyQueued = false
+      this.#notify()
+    })
   }
 
   #notify() {
@@ -221,6 +232,7 @@ export class TranslatorViewModel {
       uplinkFrames: this.#uplinkFrames,
       downlinkChunks: this.#downlinkChunks,
       underruns: this.#audio.underruns,
+      jitterBuffer: this.#audio.jitterBuffer,
       speechReceiving: this.#lastSpeechAt > 0 && now - this.#lastSpeechAt < 900,
       sourceDb: levels.sourceDb,
       translatedDb: levels.translatedDb,
@@ -330,14 +342,14 @@ export class TranslatorViewModel {
     client.on('inputTranscript', ({ text }) => {
       if (this.#client !== client) return
       this.#sourceLive = appendTranscript(this.#sourceLive, text)
-      this.#notify()
+      this.#scheduleNotify()
     })
 
     client.on('outputTranscript', ({ text }) => {
       if (this.#client !== client) return
       this.#translatedLive = appendTranscript(this.#translatedLive, text)
       this.#maybeCommitSegment(this.#audio.position)
-      this.#notify()
+      this.#scheduleNotify()
     })
 
     client.on('audio', ({ pcm16, sampleRate }) => {
@@ -351,7 +363,7 @@ export class TranslatorViewModel {
           this.#firstVoiceLatencyMs = Math.round(performance.now() - this.#firstStreamSentAt)
         }
       }
-      this.#notify()
+      this.#scheduleNotify()
     })
 
     client.on('turnComplete', () => {

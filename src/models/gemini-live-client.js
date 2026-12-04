@@ -20,13 +20,19 @@ function int16ToBase64(int16Array) {
 }
 
 function base64ToInt16(base64) {
+  if (Uint8Array.fromBase64) {
+    const bytes = Uint8Array.fromBase64(base64)
+    return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.byteLength >> 1)
+  }
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)
   for (let i = 0; i < binary.length; i++) {
     bytes[i] = binary.charCodeAt(i)
   }
-  return new Int16Array(bytes.buffer)
+  return new Int16Array(bytes.buffer, 0, bytes.length >> 1)
 }
+
+const utf8 = new TextDecoder()
 
 function parseSampleRate(mimeType) {
   const match = /rate=(\d+)/i.exec(mimeType ?? '')
@@ -108,6 +114,8 @@ export class GeminiLiveClient {
   open() {
     return new Promise((resolve, reject) => {
       const ws = new WebSocket(this.#url)
+      // Binary frames must decode synchronously: async Blob.text() can resolve out of order and shuffle audio chunks
+      ws.binaryType = 'arraybuffer'
       this.#ws = ws
       let settled = false
 
@@ -121,10 +129,8 @@ export class GeminiLiveClient {
         ws.send(JSON.stringify(this.#buildSetup()))
       })
 
-      ws.addEventListener('message', async (ev) => {
-        let raw = ev.data
-        if (raw instanceof Blob) raw = await raw.text()
-        else if (raw instanceof ArrayBuffer) raw = new TextDecoder().decode(raw)
+      ws.addEventListener('message', (ev) => {
+        const raw = typeof ev.data === 'string' ? ev.data : utf8.decode(ev.data)
 
         let msg
         try {

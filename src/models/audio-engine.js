@@ -49,38 +49,57 @@ registerProcessor('pcm16-downsampler', Pcm16DownsamplerProcessor);
 `
 
 const PLAYER_WORKLET_CODE = `
+const MIN_TARGET_MS = 400;
+const START_TARGET_MS = 520;
+const MAX_TARGET_MS = 1600;
+const UNDERRUN_STEP_MS = 300;
+const RELAX_AFTER_S = 15;
+const RELAX_STEP_MS = 40;
+const LOW_WATER = 0.3;
+const STRETCH_SPEED = 0.96;
+const EXCESS_MS = 300;
+const SILENCE_SPEED = 2;
+const SILENCE_LEVEL = 0.006;
+const CATCHUP_MS = 1200;
+const CATCHUP_MAX = 0.1;
+
 class PcmStreamPlayerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.streamRate = 24000;
-    this.capacity = 24000 * 45;
+    this.capacity = 24000 * 60;
     this.ring = new Float32Array(this.capacity);
     this.writePos = 0;
     this.readPos = 0;
     this.available = 0;
 
-    this.frac = 0;
-    this.curr = 0;
-    this.next = 0;
-    this.hasPrimed = false;
+    this.targetMs = START_TARGET_MS;
     this.playing = false;
-    this.gainRamp = 0;
-    this.holdSample = 0;
+    this.s0 = 0;
+    this.s1 = 0;
+    this.s2 = 0;
+    this.s3 = 0;
+    this.frac = 0;
+    this.speed = 1;
+    this.gain = 0;
+    this.tail = 0;
+    this.env = 0;
+    this.stableQuanta = 0;
     this.underruns = 0;
-    this.reportTick = 0;
 
-    this.jitterTarget = Math.round(this.streamRate * 0.28); // 280ms absorbs network jitter
-    this.rampStep = 1 / Math.max(1, Math.round(sampleRate * 0.006)); // 6ms de-click
+    this.reportTick = 0;
+    this.sumSq = 0;
+    this.sumN = 0;
+
+    this.fadeInStep = 1 / Math.round(sampleRate * 0.008);
+    this.tailDecay = Math.exp(-1 / (sampleRate * 0.006));
+    this.envDecay = Math.exp(-1 / (sampleRate * 0.08));
 
     this.port.onmessage = (ev) => {
       const msg = ev.data;
       if (msg.type === 'push') {
-        if (msg.rate && msg.rate !== this.streamRate) {
-          this.streamRate = msg.rate;
-          this.jitterTarget = Math.round(this.streamRate * 0.28);
-        }
-        const samples = new Float32Array(msg.buffer);
-        this.enqueue(samples);
+        if (msg.rate && msg.rate !== this.streamRate) this.streamRate = msg.rate;
+        this.enqueue(new Float32Array(msg.buffer));
       } else if (msg.type === 'flush') {
         this.flush();
       }
@@ -91,114 +110,143 @@ class PcmStreamPlayerProcessor extends AudioWorkletProcessor {
     this.writePos = 0;
     this.readPos = 0;
     this.available = 0;
-    this.frac = 0;
-    this.curr = 0;
-    this.next = 0;
-    this.hasPrimed = false;
     this.playing = false;
-    this.gainRamp = 0;
-    this.holdSample = 0;
+    this.s0 = this.s1 = this.s2 = this.s3 = 0;
+    this.frac = 0;
+    this.speed = 1;
+    this.gain = 0;
+    this.tail = 0;
+    this.env = 0;
   }
 
   enqueue(samples) {
     const n = samples.length;
-    if (n >= this.capacity) {
-      this.flush();
-    } else if (this.available + n > this.capacity) {
+    if (n >= this.capacity) return;
+    if (this.available + n > this.capacity) {
       const drop = this.available + n - this.capacity;
       this.readPos = (this.readPos + drop) % this.capacity;
       this.available -= drop;
     }
-    for (let i = 0; i < n; i++) {
-      this.ring[this.writePos] = samples[i];
-      this.writePos = (this.writePos + 1) % this.capacity;
-    }
+    const first = Math.min(n, this.capacity - this.writePos);
+    this.ring.set(samples.subarray(0, first), this.writePos);
+    if (first < n) this.ring.set(samples.subarray(first), 0);
+    this.writePos = (this.writePos + n) % this.capacity;
     this.available += n;
   }
 
-  popSample() {
-    if (this.available <= 0) return null;
+  pop() {
     const s = this.ring[this.readPos];
-    this.readPos = (this.readPos + 1) % this.capacity;
+    this.readPos = this.readPos + 1 === this.capacity ? 0 : this.readPos + 1;
     this.available--;
     return s;
   }
 
+  targetSamples() {
+    return (this.targetMs / 1000) * this.streamRate;
+  }
+
+  start() {
+    this.s0 = this.tail;
+    this.s1 = this.pop();
+    this.s2 = this.pop();
+    this.s3 = this.pop();
+    this.frac = 0;
+    this.gain = 0;
+    this.speed = 1;
+    this.playing = true;
+  }
+
+  underrun() {
+    this.playing = false;
+    this.underruns++;
+    this.stableQuanta = 0;
+    this.targetMs = Math.min(MAX_TARGET_MS, this.targetMs + UNDERRUN_STEP_MS);
+  }
+
   process(_inputs, outputs) {
-    const out = outputs[0]?.[0];
+    const channels = outputs[0];
+    const out = channels?.[0];
     if (!out) return true;
 
-    const step = this.streamRate / sampleRate;
-    let sumSq = 0;
+    if (!this.playing && this.available >= Math.max(4, this.targetSamples())) this.start();
 
-    if (!this.playing && this.available >= this.jitterTarget) {
-      this.playing = true;
-      this.gainRamp = 0;
-      if (!this.hasPrimed && this.available >= 2) {
-        this.curr = this.popSample();
-        this.next = this.popSample();
-        this.frac = 0;
-        this.hasPrimed = true;
+    if (this.playing) {
+      const bufferedMs = (this.available / this.streamRate) * 1000;
+      const excessMs = bufferedMs - this.targetMs;
+      let desired = 1;
+      if (bufferedMs < this.targetMs * LOW_WATER) {
+        desired = STRETCH_SPEED;
+      } else if (excessMs > Math.max(EXCESS_MS, this.targetMs * 0.75)) {
+        if (this.env < SILENCE_LEVEL) desired = SILENCE_SPEED;
+        else if (excessMs > CATCHUP_MS) desired = 1 + Math.min(CATCHUP_MAX, 0.04 + (excessMs - CATCHUP_MS) / 25000);
+      }
+      this.speed += (desired - this.speed) * 0.15;
+
+      this.stableQuanta++;
+      if (this.stableQuanta * out.length > RELAX_AFTER_S * sampleRate) {
+        this.stableQuanta = 0;
+        this.targetMs = Math.max(MIN_TARGET_MS, this.targetMs - RELAX_STEP_MS);
       }
     }
 
+    const step = (this.streamRate / sampleRate) * this.speed;
+
     for (let i = 0; i < out.length; i++) {
-      let y = 0;
+      let y;
       if (this.playing) {
         while (this.frac >= 1) {
-          this.frac -= 1;
-          this.curr = this.next;
-          const s = this.popSample();
-          if (s === null) {
-            this.playing = false;
-            this.hasPrimed = false;
-            this.underruns++;
-            this.holdSample = this.curr * this.gainRamp;
+          if (this.available <= 0) {
+            this.underrun();
             break;
           }
-          this.next = s;
+          this.frac -= 1;
+          this.s0 = this.s1;
+          this.s1 = this.s2;
+          this.s2 = this.s3;
+          this.s3 = this.pop();
         }
+      }
 
-        if (this.playing) {
-          const raw = this.curr + (this.next - this.curr) * this.frac;
-          this.frac += step;
-          if (this.gainRamp < 1) {
-            this.gainRamp = Math.min(1, this.gainRamp + this.rampStep);
-          }
-          y = raw * this.gainRamp;
-          this.holdSample = y;
-        } else {
-          this.holdSample *= 0.96;
-          y = this.holdSample;
-        }
-      } else if (Math.abs(this.holdSample) > 1e-5) {
-        this.holdSample *= 0.96;
-        y = this.holdSample;
+      if (this.playing) {
+        const t = this.frac;
+        const c1 = 0.5 * (this.s2 - this.s0);
+        const c2 = this.s0 - 2.5 * this.s1 + 2 * this.s2 - 0.5 * this.s3;
+        const c3 = 0.5 * (this.s3 - this.s0) + 1.5 * (this.s1 - this.s2);
+        const raw = ((c3 * t + c2) * t + c1) * t + this.s1;
+        this.frac += step;
+        if (this.gain < 1) this.gain = Math.min(1, this.gain + this.fadeInStep);
+        y = raw * this.gain;
+        this.tail = y;
+        const a = raw < 0 ? -raw : raw;
+        this.env = a > this.env ? a : this.env * this.envDecay;
+      } else {
+        this.tail *= this.tailDecay;
+        if (this.tail < 1e-6 && this.tail > -1e-6) this.tail = 0;
+        y = this.tail;
       }
 
       out[i] = y;
-      sumSq += y * y;
+      this.sumSq += y * y;
     }
+    this.sumN += out.length;
 
-    // Mirror mono to additional channels if output is stereo
-    for (let ch = 1; ch < (outputs[0]?.length ?? 1); ch++) {
-      outputs[0][ch].set(out);
-    }
+    for (let ch = 1; ch < channels.length; ch++) channels[ch].set(out);
 
-    this.reportTick++;
-    if (this.reportTick >= 18) {
+    if (++this.reportTick >= 16) {
       this.reportTick = 0;
-      const rms = Math.sqrt(sumSq / out.length);
-      const rmsDb = rms > 1e-5 ? Math.max(-90, 20 * Math.log10(rms)) : -90;
+      const rms = Math.sqrt(this.sumSq / Math.max(1, this.sumN));
+      this.sumSq = 0;
+      this.sumN = 0;
       this.port.postMessage({
         type: 'status',
         bufferedMs: Math.round((this.available / this.streamRate) * 1000),
+        targetMs: Math.round(this.targetMs),
+        speed: this.speed,
         playing: this.playing,
-        rmsDb,
+        rmsDb: rms > 1e-5 ? Math.max(-90, 20 * Math.log10(rms)) : -90,
         underruns: this.underruns,
       });
     }
-
     return true;
   }
 }
@@ -235,10 +283,13 @@ export class DualStreamAudioEngine {
   #streamUrl = ''
 
   #playerBufferedMs = 0
+  #playerTargetMs = 440
   #playerActive = false
   #playerRmsDb = -90
   #playerUnderruns = 0
   #lastVoicedAudioAt = 0
+  #appliedSource = -1
+  #appliedTranslated = -1
 
   constructor(videoEl) {
     this.#video = videoEl
@@ -272,6 +323,10 @@ export class DualStreamAudioEngine {
 
   get underruns() {
     return this.#playerUnderruns
+  }
+
+  get jitterBuffer() {
+    return { bufferedMs: this.#playerBufferedMs, targetMs: this.#playerTargetMs }
   }
 
   onUplinkFrame(fn) {
@@ -331,6 +386,7 @@ export class DualStreamAudioEngine {
       const msg = ev.data
       if (msg.type === 'status') {
         this.#playerBufferedMs = msg.bufferedMs
+        this.#playerTargetMs = msg.targetMs
         this.#playerActive = msg.playing
         this.#playerRmsDb = msg.rmsDb
         this.#playerUnderruns = msg.underruns
@@ -484,8 +540,8 @@ export class DualStreamAudioEngine {
     const isSpeech = peak > VOICED_PEAK_THRESHOLD
     const isIdlePadding = maxInt16 <= IDLE_FILLER_INT16_MAX
 
-    // Drop pure zero idle padding when not actively outputting speech or buffer > 350ms
-    if (isIdlePadding && (!this.#playerActive || this.#playerBufferedMs > 350)) {
+    // Pure-zero padding only adds latency once the jitter buffer is primed or already deep
+    if (isIdlePadding && (!this.#playerActive || this.#playerBufferedMs > this.#playerTargetMs + 200)) {
       return { scheduled: false, isSpeech: false, duration: 0, peak }
     }
 
@@ -498,10 +554,6 @@ export class DualStreamAudioEngine {
       { type: 'push', buffer: floatData.buffer, rate: sampleRate },
       [floatData.buffer],
     )
-
-    if (isSpeech) {
-      this.#lastVoicedAudioAt = performance.now()
-    }
 
     return {
       scheduled: true,
@@ -525,17 +577,27 @@ export class DualStreamAudioEngine {
     if (!this.#ctx || !this.#sourceGain || !this.#translatedGain) return
     const now = this.#ctx.currentTime
     const speechRecent =
-      this.#lastVoicedAudioAt > 0 && performance.now() - this.#lastVoicedAudioAt < 700
-    const nextDuck = this.#mixMode === 'duck' && (speechRecent || (this.#playerActive && this.#playerRmsDb > -48))
+      this.#lastVoicedAudioAt > 0 && performance.now() - this.#lastVoicedAudioAt < 650
+    const nextDuck = this.#mixMode === 'duck' && speechRecent
     this.#isDucking = nextDuck
 
     let targetSource = this.#sourceVolume
     if (this.#mixMode === 'translated') targetSource = 0
     else if (nextDuck) targetSource = this.#sourceVolume * 0.22
 
-    const timeConstant = nextDuck ? 0.06 : 0.3
-    this.#sourceGain.gain.setTargetAtTime(targetSource, now, timeConstant)
-    this.#translatedGain.gain.setTargetAtTime(this.#translatedVolume, now, 0.05)
+    if (targetSource !== this.#appliedSource) {
+      const timeConstant = targetSource < this.#appliedSource ? 0.06 : 0.35
+      this.#sourceGain.gain.cancelScheduledValues(now)
+      this.#sourceGain.gain.setValueAtTime(this.#sourceGain.gain.value, now)
+      this.#sourceGain.gain.setTargetAtTime(targetSource, now, timeConstant)
+      this.#appliedSource = targetSource
+    }
+    if (this.#translatedVolume !== this.#appliedTranslated) {
+      this.#translatedGain.gain.cancelScheduledValues(now)
+      this.#translatedGain.gain.setValueAtTime(this.#translatedGain.gain.value, now)
+      this.#translatedGain.gain.setTargetAtTime(this.#translatedVolume, now, 0.05)
+      this.#appliedTranslated = this.#translatedVolume
+    }
   }
 
   sampleLevels() {
