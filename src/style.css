@@ -530,6 +530,44 @@ body {
   display: block;
   object-fit: contain;
   background: #040507;
+  cursor: pointer;
+}
+
+.stage-pause-btn {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  padding: 0;
+  border: none;
+  background: rgba(8, 9, 12, 0.22);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.stage-pause-btn[hidden] {
+  display: none;
+}
+
+.stage-pause-core {
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, rgba(24, 30, 39, 0.9), rgba(12, 15, 20, 0.94));
+  border: 1px solid rgba(166, 205, 230, 0.56);
+  color: var(--ink-pure);
+  display: grid;
+  place-items: center;
+  padding-left: 3px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 6px 24px rgba(0, 0, 0, 0.5);
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+
+.stage-pause-btn:hover .stage-pause-core {
+  transform: scale(1.06);
+  border-color: var(--tone-ice-bright);
 }
 
 /* Delicate corner reticles on viewfinder */
@@ -756,9 +794,9 @@ body {
 /* Waveform Scrubber Transport Bar */
 .transport {
   display: grid;
-  grid-template-columns: auto auto 1fr auto auto auto;
+  grid-template-columns: auto auto auto auto 1fr auto auto auto;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   height: 48px;
   padding: 0 14px;
   background: var(--graphite);
@@ -777,7 +815,15 @@ body {
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: border-color 140ms ease, box-shadow 140ms ease;
+  transition: border-color 140ms ease, box-shadow 140ms ease, background 140ms ease;
+}
+
+.transport-btn[data-playing='1'] {
+  background: linear-gradient(180deg, rgba(102, 179, 149, 0.24), rgba(102, 179, 149, 0.09));
+  border-color: rgba(131, 204, 169, 0.52);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 2px 12px rgba(102, 179, 149, 0.2);
 }
 
 .transport-btn svg[hidden] {
@@ -789,6 +835,29 @@ body {
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.2),
     0 2px 12px rgba(130, 173, 201, 0.22);
+}
+
+.step-btn {
+  height: 28px;
+  padding: 0 7px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-dim);
+  background: var(--obsidian);
+  color: var(--ink-secondary);
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  cursor: pointer;
+  transition: color 130ms ease, border-color 130ms ease, background 130ms ease;
+}
+
+.step-btn:hover {
+  color: var(--ink-pure);
+  border-color: rgba(130, 173, 201, 0.45);
+  background: var(--titanium);
 }
 
 .time-readout {
@@ -806,7 +875,35 @@ body {
   height: 32px;
   display: flex;
   align-items: center;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.progress-bar.scrubbing {
+  cursor: grabbing;
+}
+
+.scrub-tooltip {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 4px;
+  background: rgba(8, 9, 12, 0.94);
+  border: 1px solid rgba(166, 205, 230, 0.45);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  color: var(--ink-pure);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 12;
+}
+
+.scrub-tooltip[hidden] {
+  display: none;
 }
 
 .wave {
@@ -1094,12 +1191,20 @@ body {
 }
 
 .btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
   background: linear-gradient(180deg, rgba(130, 173, 201, 0.24), rgba(130, 173, 201, 0.09));
   border: 1px solid rgba(166, 205, 230, 0.52);
   color: var(--ink-pure);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 3px 16px rgba(130, 173, 201, 0.18);
+}
+
+.btn-primary svg[hidden] {
+  display: none;
 }
 
 .btn-primary:hover {
@@ -1957,8 +2062,13 @@ input:focus-visible,
     max-height: 360px;
   }
 
+  .step-btn,
   .rate-pills {
     display: none;
+  }
+
+  .transport {
+    grid-template-columns: auto auto 1fr auto auto;
   }
 
   .ext-link {

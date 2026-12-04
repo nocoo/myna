@@ -29,6 +29,7 @@ export const el = {
   posterChannel: $('[data-poster-channel]'),
   videoTag: $('[data-video-tag]'),
   heroPlay: $('[data-action="hero-play"]'),
+  stagePause: $('[data-stage-pause]'),
   videoHud: $('[data-video-hud]'),
   hudSource: $('[data-hud-source]'),
   hudTranslated: $('[data-hud-translated]'),
@@ -47,9 +48,14 @@ export const el = {
   segments: $('[data-segments]'),
   segCount: $('[data-seg-count]'),
   toggle: $('[data-action="toggle"]'),
+  togglePlayIcon: $('[data-toggle-play]'),
+  togglePauseIcon: $('[data-toggle-pause]'),
+  toggleLabel: $('[data-toggle-label]'),
   mini: $('[data-action="toggle-mini"]'),
   miniPlayIcon: $('[data-mini-play]'),
   miniPauseIcon: $('[data-mini-pause]'),
+  seekBack: $('[data-action="seek-back"]'),
+  seekFwd: $('[data-action="seek-fwd"]'),
   restart: $('[data-action="restart"]'),
   mixButtons: [...document.querySelectorAll('[data-mix-mode] button')],
   rateButtons: [...document.querySelectorAll('[data-rate-pills] button')],
@@ -71,6 +77,7 @@ export const el = {
   time: $('[data-time]'),
   duration: $('[data-duration]'),
   progressBar: $('[data-progress-bar]'),
+  scrubTooltip: $('[data-scrub-tooltip]'),
   wave: $('[data-wave]'),
 }
 
@@ -103,6 +110,27 @@ let renderedSegCount = -1
 let prevStreamTextKey = ''
 let cachedEnvelopeId = ''
 let cachedEnvelope = []
+let hoverScrubRatio = null
+let lastRenderedState = null
+
+export function setHoverScrubRatio(ratio) {
+  hoverScrubRatio = ratio
+  if (lastRenderedState) drawWaveformScrubber(lastRenderedState)
+}
+
+export function updateScrubTooltip(ratio, duration, visible) {
+  if (!el.scrubTooltip || !el.progressBar) return
+  if (!visible || !duration || ratio == null) {
+    el.scrubTooltip.hidden = true
+    return
+  }
+  const rect = el.progressBar.getBoundingClientRect()
+  const clamped = Math.max(0, Math.min(1, ratio))
+  const px = Math.max(24, Math.min(rect.width - 24, clamped * rect.width))
+  el.scrubTooltip.style.left = `${Math.round(px)}px`
+  el.scrubTooltip.textContent = fmtTime(clamped * duration)
+  el.scrubTooltip.hidden = false
+}
 
 function fmtRelativeTime(ts) {
   const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
@@ -206,6 +234,26 @@ function drawWaveformScrubber(state) {
 
   ctx.fillStyle = '#eceef2'
   ctx.fillRect(Math.max(0, Math.min(cssW - 2, playedX)), 2, 1.5, cssH - 4)
+
+  if (hoverScrubRatio !== null && !state.scrubbing && state.duration > 0) {
+    const hoverX = Math.max(1, Math.min(cssW - 2, hoverScrubRatio * cssW))
+    ctx.fillStyle = 'rgba(236, 238, 242, 0.36)'
+    ctx.fillRect(hoverX, 3, 1, cssH - 6)
+  }
+
+  if (state.duration > 0) {
+    const knobX = Math.max(5, Math.min(cssW - 5, playedX))
+    const activeScrub = state.scrubbing || hoverScrubRatio !== null
+    const radius = state.scrubbing ? 5.5 : activeScrub ? 4.5 : 3.5
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(knobX, mid, radius, 0, Math.PI * 2)
+    ctx.fillStyle = state.speechReceiving ? '#83cca9' : '#f3f5f8'
+    ctx.shadowColor = state.speechReceiving ? 'rgba(102, 179, 149, 0.7)' : 'rgba(130, 173, 201, 0.75)'
+    ctx.shadowBlur = activeScrub ? 8 : 4
+    ctx.fill()
+    ctx.restore()
+  }
 }
 
 function scrollStreamToBottomIfPinned() {
@@ -218,6 +266,7 @@ function scrollStreamToBottomIfPinned() {
 }
 
 export function renderView(state) {
+  lastRenderedState = state
   const [label, kind] = PHASE_MAP[state.phase] ?? PHASE_MAP.idle
   el.conn.textContent = state.phaseDetail || label
   el.conn.dataset.kind = kind
@@ -368,8 +417,10 @@ export function renderView(state) {
     }
   }
 
-  const showPoster = !state.playing && state.position < 0.05 && state.videoReadyState < 2
+  const isPlayingOrStarting = state.playing || state.starting
+  const showPoster = !state.hasPlayed && !isPlayingOrStarting && state.position < 0.05
   el.videoPoster.hidden = !showPoster
+  el.stagePause.hidden = showPoster || isPlayingOrStarting
 
   const hasHud = !showPoster && Boolean(state.hudTranslatedText || state.hudSourceText)
   el.videoHud.hidden = !hasHud
@@ -440,10 +491,23 @@ export function renderView(state) {
     scrollStreamToBottomIfPinned()
   }
 
-  el.toggle.textContent = state.playing ? '暂停同传' : state.hasSession ? '继续同传' : '开始同传播放'
-  el.toggle.dataset.playing = state.playing ? '1' : '0'
-  el.miniPlayIcon.hidden = state.playing
-  el.miniPauseIcon.hidden = !state.playing
+  el.toggle.dataset.playing = isPlayingOrStarting ? '1' : '0'
+  el.togglePlayIcon.hidden = isPlayingOrStarting
+  el.togglePauseIcon.hidden = !isPlayingOrStarting
+  el.toggleLabel.textContent = state.starting
+    ? '连接同传中…'
+    : state.playing
+      ? '暂停同传'
+      : state.phase === 'done'
+        ? '重新播放'
+        : state.hasSession || state.hasPlayed
+          ? '继续同传'
+          : '开始同传播放'
+
+  el.mini.dataset.playing = isPlayingOrStarting ? '1' : '0'
+  el.mini.setAttribute('aria-label', isPlayingOrStarting ? '暂停' : '播放')
+  el.miniPlayIcon.hidden = isPlayingOrStarting
+  el.miniPauseIcon.hidden = !isPlayingOrStarting
 
   for (const btn of el.mixButtons) {
     btn.classList.toggle('active', btn.dataset.mode === state.mixMode)
@@ -470,5 +534,11 @@ export function renderView(state) {
 
   el.time.textContent = fmtTime(state.position)
   el.duration.textContent = state.duration ? fmtTime(state.duration) : '--:--'
+  el.progressBar.classList.toggle('scrubbing', Boolean(state.scrubbing))
+  const durInt = Math.round(state.duration || 0)
+  const posInt = Math.round(state.position || 0)
+  el.progressBar.setAttribute('aria-valuemax', String(durInt || 100))
+  el.progressBar.setAttribute('aria-valuenow', String(durInt ? posInt : 0))
+  el.progressBar.setAttribute('aria-valuetext', `${fmtTime(state.position)} / ${state.duration ? fmtTime(state.duration) : '--:--'}`)
   drawWaveformScrubber(state)
 }

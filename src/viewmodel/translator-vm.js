@@ -63,6 +63,14 @@ export class TranslatorViewModel {
 
   #raf = 0
   #subscribers = new Set()
+  #starting = false
+  #hasPlayed = false
+  #suppressMediaEvents = false
+  #scrubbing = false
+  #scrubRatio = 0
+  #wasPlayingBeforeScrub = false
+  #lastPreviewSeekAt = 0
+  #seekSeq = 0
 
   constructor(videoEl) {
     this.#videoEl = videoEl
@@ -90,14 +98,55 @@ export class TranslatorViewModel {
       }
     })
 
-    this.#videoEl.addEventListener('playing', () => {
-      if (this.#phase === 'streaming' || this.#phase === 'ready') {
-        this.#setPhase('streaming', '')
+    this.#videoEl.addEventListener('play', () => {
+      if (this.#suppressMediaEvents || this.#loadingVideo || this.#scrubbing) {
+        this.#notify()
+        return
       }
+      this.#hasPlayed = true
+      if (this.#phase === 'paused' || this.#phase === 'idle' || this.#phase === 'ready' || this.#phase === 'streaming') {
+        this.#phase = 'streaming'
+        this.#phaseDetail = ''
+      }
+      if (!this.#raf) this.#raf = requestAnimationFrame(this.#loop)
+      this.#notify()
+    })
+
+    this.#videoEl.addEventListener('playing', () => {
+      if (this.#suppressMediaEvents || this.#loadingVideo || this.#scrubbing) {
+        this.#notify()
+        return
+      }
+      this.#hasPlayed = true
+      if (this.#phase === 'streaming' || this.#phase === 'ready' || this.#phase === 'paused' || this.#phase === 'idle') {
+        this.#phase = 'streaming'
+        this.#phaseDetail = ''
+      }
+      if (!this.#raf) this.#raf = requestAnimationFrame(this.#loop)
+      this.#notify()
+    })
+
+    this.#videoEl.addEventListener('pause', () => {
+      if (this.#suppressMediaEvents || this.#loadingVideo || this.#scrubbing || this.#videoEl.ended) {
+        this.#notify()
+        return
+      }
+      cancelAnimationFrame(this.#raf)
+      this.#raf = 0
+      this.#audio.flushTranslated()
+      this.#commitCurrentSegment(this.#audio.position)
+      if (this.#phase === 'streaming' || this.#phase === 'ready') {
+        this.#phase = 'paused'
+        this.#phaseDetail = ''
+      }
+      this.#notify()
     })
 
     this.#videoEl.addEventListener('loadedmetadata', () => this.#notify())
+    this.#videoEl.addEventListener('durationchange', () => this.#notify())
     this.#videoEl.addEventListener('progress', () => this.#notify())
+    this.#videoEl.addEventListener('timeupdate', () => this.#notify())
+    this.#videoEl.addEventListener('seeked', () => this.#notify())
 
     this.#videoEl.addEventListener('ended', () => {
       this.#endOfTrack()
@@ -127,6 +176,7 @@ export class TranslatorViewModel {
     const levels = this.#audio.sampleLevels()
     const duration = this.#audio.duration
     const position = this.#audio.position
+    const effectivePosition = this.#scrubbing && duration > 0 ? this.#scrubRatio * duration : position
     const bufferedEnd = this.#audio.bufferedEnd
     const now = performance.now()
     const holdActive = now < this.#hudHoldUntil
@@ -157,8 +207,12 @@ export class TranslatorViewModel {
       phase: this.#phase,
       phaseDetail: this.#phaseDetail,
       playing: this.#audio.playing,
+      starting: this.#starting,
+      hasPlayed: this.#hasPlayed,
+      scrubbing: this.#scrubbing,
+      scrubRatio: this.#scrubRatio,
       hasSession: Boolean(this.#client),
-      position,
+      position: effectivePosition,
       duration,
       bufferedEnd,
       sentSec: this.#uplinkFrames * 0.1,
@@ -331,8 +385,11 @@ export class TranslatorViewModel {
   }
 
   #loop = () => {
-    if (!this.#audio.playing) return
     this.#notify()
+    if (!this.#audio.playing) {
+      this.#raf = 0
+      return
+    }
     this.#raf = requestAnimationFrame(this.#loop)
   }
 
@@ -355,9 +412,16 @@ export class TranslatorViewModel {
   async restart() {
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
+    this.#starting = false
+    this.#scrubbing = false
     this.#closeSession()
-    this.#audio.pause()
-    this.#audio.seekTo(0)
+    this.#suppressMediaEvents = true
+    try {
+      this.#audio.pause()
+      await this.#audio.seekTo(0, { allowReload: false })
+    } finally {
+      this.#suppressMediaEvents = false
+    }
     this.#resetTelemetryAndTranscripts()
     await this.start()
   }
@@ -370,12 +434,20 @@ export class TranslatorViewModel {
   async loadYoutubeUrl(rawInput, { autoPlay = false, recordHistory = false } = {}) {
     const input = String(rawInput ?? '').trim()
     if (!input) return
-    const wasPlaying = this.#audio.playing
+    const wasPlaying = this.#audio.playing || this.#starting
 
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
+    this.#starting = false
+    this.#hasPlayed = false
+    this.#scrubbing = false
     this.#closeSession()
-    this.#audio.reset()
+    this.#suppressMediaEvents = true
+    try {
+      this.#audio.reset()
+    } finally {
+      this.#suppressMediaEvents = false
+    }
     this.#resetTelemetryAndTranscripts()
 
     this.#loadingVideo = true
@@ -401,7 +473,12 @@ export class TranslatorViewModel {
       this.#hudHoldTranslated = ''
       this.#hudHoldUntil = 0
 
-      this.#audio.loadStream(data.streamUrl)
+      this.#suppressMediaEvents = true
+      try {
+        this.#audio.loadStream(data.streamUrl)
+      } finally {
+        this.#suppressMediaEvents = false
+      }
       if (recordHistory) this.#recordVideo(data)
       this.#loadingVideo = false
       this.#setPhase('idle')
@@ -417,11 +494,12 @@ export class TranslatorViewModel {
 
   async selectPreset(videoId) {
     if (!videoId) return
-    const wasPlaying = this.#audio.playing
+    const wasPlaying = this.#audio.playing || this.#starting
     await this.loadYoutubeUrl(videoId, { autoPlay: wasPlaying })
   }
 
   async start() {
+    if (this.#starting || this.#audio.playing) return
     if (!this.#config?.ready) {
       this.#setPhase('error', '未检测到可用的 Gemini API Key')
       return
@@ -431,31 +509,62 @@ export class TranslatorViewModel {
       return
     }
 
-    if (!this.#client) {
-      try {
-        await this.#openSession()
-      } catch (err) {
-        this.#setPhase('error', `握手失败: ${err.message}`)
+    this.#starting = true
+    this.#hasPlayed = true
+    this.#notify()
+
+    try {
+      if (!this.#client) {
+        try {
+          await this.#openSession()
+        } catch (err) {
+          this.#setPhase('error', `握手失败: ${err.message}`)
+          return
+        }
+      }
+
+      if (!this.#starting) {
+        this.#closeSession()
         return
       }
-    }
 
-    this.#segmentStartSec = this.#audio.position
-    try {
-      await this.#audio.play(this.#rate)
-    } catch (err) {
-      this.#setPhase('error', `视频播放启动失败: ${err.message}`)
-      return
+      this.#segmentStartSec = this.#audio.position
+      try {
+        await this.#audio.play(this.#rate)
+      } catch (err) {
+        this.#setPhase('error', `视频播放启动失败: ${err.message}`)
+        return
+      }
+      this.#recordVideo(this.#currentVideo)
+      this.#setPhase('streaming')
+      cancelAnimationFrame(this.#raf)
+      this.#raf = requestAnimationFrame(this.#loop)
+    } finally {
+      this.#starting = false
+      this.#notify()
     }
-    this.#recordVideo(this.#currentVideo)
-    this.#setPhase('streaming')
-    cancelAnimationFrame(this.#raf)
-    this.#raf = requestAnimationFrame(this.#loop)
   }
 
   pause() {
-    if (!this.#audio.playing) return
-    this.#audio.pause()
+    const wasStarting = this.#starting
+    this.#starting = false
+    if (!this.#audio.playing) {
+      if (wasStarting) {
+        if (this.#phase === 'connecting' || this.#phase === 'ready') {
+          this.#closeSession()
+        }
+        this.#setPhase(this.#hasPlayed && this.#audio.position > 0.05 ? 'paused' : 'idle')
+      } else {
+        this.#notify()
+      }
+      return
+    }
+    this.#suppressMediaEvents = true
+    try {
+      this.#audio.pause()
+    } finally {
+      this.#suppressMediaEvents = false
+    }
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
     this.#commitCurrentSegment(this.#audio.position)
@@ -463,11 +572,12 @@ export class TranslatorViewModel {
   }
 
   async toggle() {
+    if (this.#loadingVideo) return
     if (this.#phase === 'done' || this.#phase === 'error' || this.#phase === 'closed') {
       await this.restart()
       return
     }
-    if (this.#audio.playing) {
+    if (this.#audio.playing || this.#starting) {
       this.pause()
     } else {
       await this.start()
@@ -514,15 +624,127 @@ export class TranslatorViewModel {
     }
   }
 
-  seekByRatio(ratio) {
+  beginScrub(ratio) {
     const dur = this.#audio.duration
-    if (!dur) return
+    if (!dur || this.#loadingVideo) return
     const clamped = Math.max(0, Math.min(1, ratio))
-    const targetSec = clamped * dur
+    this.#wasPlayingBeforeScrub = this.#audio.playing || this.#starting
+    this.#starting = false
+    this.#scrubbing = true
+    this.#scrubRatio = clamped
+    this.#hasPlayed = this.#hasPlayed || clamped * dur > 0.05
     this.#commitCurrentSegment(this.#audio.position)
-    this.#audio.seekTo(targetSec)
-    this.#segmentStartSec = targetSec
+    this.#sourceLive = ''
+    this.#translatedLive = ''
+    this.#hudHoldSource = ''
+    this.#hudHoldTranslated = ''
+    this.#hudHoldUntil = 0
+    cancelAnimationFrame(this.#raf)
+    this.#raf = 0
+    this.#suppressMediaEvents = true
+    try {
+      this.#audio.pause()
+    } finally {
+      this.#suppressMediaEvents = false
+    }
     this.#notify()
+  }
+
+  updateScrub(ratio) {
+    const dur = this.#audio.duration
+    if (!this.#scrubbing || !dur) return
+    const clamped = Math.max(0, Math.min(1, ratio))
+    this.#scrubRatio = clamped
+    const targetSec = clamped * dur
+    if (targetSec > 0.05) this.#hasPlayed = true
+    const now = performance.now()
+    if (now - this.#lastPreviewSeekAt > 90) {
+      this.#lastPreviewSeekAt = now
+      void this.#audio.seekTo(targetSec, { allowReload: false })
+    }
+    this.#notify()
+  }
+
+  async endScrub(ratio) {
+    if (!this.#scrubbing) return
+    const dur = this.#audio.duration
+    const clamped = Math.max(0, Math.min(1, ratio ?? this.#scrubRatio))
+    this.#scrubbing = false
+    const resumeAfter = this.#wasPlayingBeforeScrub
+    this.#wasPlayingBeforeScrub = false
+    if (!dur) {
+      this.#notify()
+      return
+    }
+    await this.#applySeek(clamped * dur, { resumeAfter })
+  }
+
+  async seekByRatio(ratio) {
+    const dur = this.#audio.duration
+    if (!dur || this.#loadingVideo) return
+    const clamped = Math.max(0, Math.min(1, ratio))
+    await this.#applySeek(clamped * dur, { resumeAfter: this.#audio.playing || this.#starting })
+  }
+
+  async seekByOffset(deltaSec) {
+    const dur = this.#audio.duration
+    if (!dur || this.#loadingVideo) return
+    const basePos = this.#scrubbing ? this.#scrubRatio * dur : this.#audio.position
+    const target = Math.max(0, Math.min(dur, basePos + deltaSec))
+    await this.#applySeek(target, { resumeAfter: this.#audio.playing || this.#starting })
+  }
+
+  async #applySeek(targetSec, { resumeAfter }) {
+    const seq = ++this.#seekSeq
+    this.#commitCurrentSegment(this.#audio.position)
+    this.#sourceLive = ''
+    this.#translatedLive = ''
+    this.#hudHoldSource = ''
+    this.#hudHoldTranslated = ''
+    this.#hudHoldUntil = 0
+    this.#firstVoiceLatencyMs = null
+    this.#firstStreamSentAt = 0
+    this.#closeSession()
+
+    let actualSec = targetSec
+    this.#suppressMediaEvents = true
+    try {
+      actualSec = await this.#audio.seekTo(targetSec, { allowReload: true })
+    } finally {
+      this.#suppressMediaEvents = false
+    }
+    if (seq !== this.#seekSeq) return
+
+    this.#segmentStartSec = actualSec
+    if (actualSec > 0.05) this.#hasPlayed = true
+
+    if (resumeAfter) {
+      try {
+        await this.#audio.play(this.#rate)
+      } catch (err) {
+        this.#setPhase('error', `视频播放启动失败: ${err.message}`)
+        return
+      }
+      if (seq !== this.#seekSeq) return
+      this.#recordVideo(this.#currentVideo)
+      this.#setPhase('streaming')
+      cancelAnimationFrame(this.#raf)
+      this.#raf = requestAnimationFrame(this.#loop)
+      try {
+        await this.#openSession()
+        if (seq === this.#seekSeq && this.#audio.playing) {
+          this.#setPhase('streaming')
+        }
+      } catch (err) {
+        if (seq === this.#seekSeq) {
+          this.#audio.pause()
+          this.#setPhase('error', `跳转重连失败: ${err.message}`)
+        }
+      }
+      return
+    }
+
+    this.#setPhase(actualSec > 0.05 || this.#hasPlayed ? 'paused' : 'idle')
   }
 
   setMixMode(mode) {

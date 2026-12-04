@@ -116,6 +116,21 @@ try {
     throw new Error(`Initial state mismatch: ${JSON.stringify(initial)}`)
   }
 
+  const prePlayBtn = await evaluate(`({
+    miniPlayHidden: document.querySelector('[data-mini-play]').hidden,
+    miniPauseHidden: document.querySelector('[data-mini-pause]').hidden,
+    toggleLabel: document.querySelector('[data-toggle-label]').textContent.trim(),
+    stagePauseHidden: document.querySelector('[data-stage-pause]').hidden,
+  })`)
+  if (
+    prePlayBtn.miniPlayHidden ||
+    !prePlayBtn.miniPauseHidden ||
+    prePlayBtn.toggleLabel !== '开始同传播放' ||
+    !prePlayBtn.stagePauseHidden
+  ) {
+    throw new Error(`Pre-play button state mismatch: ${JSON.stringify(prePlayBtn)}`)
+  }
+
   await evaluate(`document.querySelector('[data-action="hero-play"]').click()`)
 
   let s1
@@ -133,6 +148,108 @@ try {
 
   if (s1.readyState < 2 || s1.played < 5 || s1.frames < 40 || s1.ttsSec <= 0 || s1.hudHidden || !s1.hudDst) {
     throw new Error(`Jensen Huang hearing zh-CN assertion failed: ${JSON.stringify(s1)}`)
+  }
+
+  const playingBtn = await evaluate(`({
+    miniPlayHidden: document.querySelector('[data-mini-play]').hidden,
+    miniPauseHidden: document.querySelector('[data-mini-pause]').hidden,
+    miniPlaying: document.querySelector('[data-action="toggle-mini"]').dataset.playing,
+    toggleLabel: document.querySelector('[data-toggle-label]').textContent.trim(),
+    stagePauseHidden: document.querySelector('[data-stage-pause]').hidden,
+  })`)
+  if (
+    !playingBtn.miniPlayHidden ||
+    playingBtn.miniPauseHidden ||
+    playingBtn.miniPlaying !== '1' ||
+    playingBtn.toggleLabel !== '暂停同传' ||
+    !playingBtn.stagePauseHidden
+  ) {
+    throw new Error(`Active play button state mismatch: ${JSON.stringify(playingBtn)}`)
+  }
+
+  await evaluate(`document.querySelector('[data-action="toggle-mini"]').click()`)
+  await sleep(250)
+  const pausedBtn = await evaluate(`({
+    paused: document.querySelector('[data-video]').paused,
+    miniPlayHidden: document.querySelector('[data-mini-play]').hidden,
+    miniPauseHidden: document.querySelector('[data-mini-pause]').hidden,
+    miniPlaying: document.querySelector('[data-action="toggle-mini"]').dataset.playing,
+    toggleLabel: document.querySelector('[data-toggle-label]').textContent.trim(),
+    stagePauseHidden: document.querySelector('[data-stage-pause]').hidden,
+  })`)
+  console.log('Paused button sync:', JSON.stringify(pausedBtn))
+  if (
+    !pausedBtn.paused ||
+    pausedBtn.miniPlayHidden ||
+    !pausedBtn.miniPauseHidden ||
+    pausedBtn.miniPlaying !== '0' ||
+    pausedBtn.toggleLabel !== '继续同传' ||
+    pausedBtn.stagePauseHidden
+  ) {
+    throw new Error(`Paused button sync failed: ${JSON.stringify(pausedBtn)}`)
+  }
+
+  await evaluate(`document.querySelector('[data-stage-pause]').click()`)
+  await sleep(450)
+  const resumedBtn = await evaluate(`({
+    paused: document.querySelector('[data-video]').paused,
+    miniPlayHidden: document.querySelector('[data-mini-play]').hidden,
+    miniPauseHidden: document.querySelector('[data-mini-pause]').hidden,
+    toggleLabel: document.querySelector('[data-toggle-label]').textContent.trim(),
+    stagePauseHidden: document.querySelector('[data-stage-pause]').hidden,
+  })`)
+  console.log('Resumed button sync:', JSON.stringify(resumedBtn))
+  if (
+    resumedBtn.paused ||
+    !resumedBtn.miniPlayHidden ||
+    resumedBtn.miniPauseHidden ||
+    resumedBtn.toggleLabel !== '暂停同传' ||
+    !resumedBtn.stagePauseHidden
+  ) {
+    throw new Error(`Resume button sync failed: ${JSON.stringify(resumedBtn)}`)
+  }
+
+  const dragPreview = await evaluate(`(() => {
+    const bar = document.querySelector('[data-progress-bar]')
+    const rect = bar.getBoundingClientRect()
+    const y = rect.top + rect.height / 2
+    const xStart = rect.left + rect.width * 0.2
+    const xEnd = rect.left + rect.width * 0.45
+    bar.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerId: 1, clientX: xStart, clientY: y }))
+    bar.dispatchEvent(new PointerEvent('pointermove', { bubbles: true, pointerId: 1, clientX: xEnd, clientY: y }))
+    const tooltipHidden = document.querySelector('[data-scrub-tooltip]').hidden
+    const tooltipText = document.querySelector('[data-scrub-tooltip]').textContent.trim()
+    const timeText = document.querySelector('[data-time]').textContent.trim()
+    bar.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1, clientX: xEnd, clientY: y }))
+    return {
+      tooltipHidden,
+      tooltipText,
+      timeText,
+      duration: document.querySelector('[data-video]').duration,
+    }
+  })()`)
+  console.log('Scrub drag preview:', JSON.stringify(dragPreview))
+  if (dragPreview.tooltipHidden || !dragPreview.tooltipText || dragPreview.timeText !== dragPreview.tooltipText) {
+    throw new Error(`Scrub tooltip/time mismatch during drag: ${JSON.stringify(dragPreview)}`)
+  }
+
+  await sleep(1600)
+  const afterDrag = await evaluate(`({
+    currentTime: document.querySelector('[data-video]').currentTime,
+    duration: document.querySelector('[data-video]').duration,
+    paused: document.querySelector('[data-video]').paused,
+    framesBefore: Number(document.querySelector('[data-stat-frames]').textContent),
+  })`)
+  await sleep(1000)
+  const afterDragFrames = await evaluate(`Number(document.querySelector('[data-stat-frames]').textContent)`)
+  console.log('After drag seek:', JSON.stringify({ ...afterDrag, afterDragFrames }))
+  const expectedTarget = 0.45 * afterDrag.duration
+  if (
+    afterDrag.paused ||
+    Math.abs(afterDrag.currentTime - expectedTarget) > 6 ||
+    afterDragFrames <= afterDrag.framesBefore
+  ) {
+    throw new Error(`Drag seek verification failed: ${JSON.stringify({ ...afterDrag, afterDragFrames, expectedTarget })}`)
   }
 
   console.log('Clicking preset card KRk_QW2vnlo (zh -> en)...')

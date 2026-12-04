@@ -232,7 +232,7 @@ export class DualStreamAudioEngine {
   #translatedVolume = 1.0
   #isDucking = false
   #rate = 1.0
-  #pendingStreamUrl = ''
+  #streamUrl = ''
 
   #playerBufferedMs = 0
   #playerActive = false
@@ -361,16 +361,17 @@ export class DualStreamAudioEngine {
 
   loadStream(streamUrl) {
     this.pause()
-    this.#pendingStreamUrl = streamUrl
-    this.#video.removeAttribute('src')
+    this.#streamUrl = streamUrl
+    this.#video.preload = 'metadata'
+    this.#video.src = streamUrl
     this.#video.load()
     this.#video.playbackRate = this.#rate
   }
 
   async play(rate = this.#rate) {
     await this.ensureGraph()
-    if (this.#pendingStreamUrl && !this.#video.getAttribute('src')) {
-      this.#video.src = this.#pendingStreamUrl
+    if (this.#streamUrl && !this.#video.getAttribute('src')) {
+      this.#video.src = this.#streamUrl
       this.#video.load()
     }
     this.#rate = rate
@@ -386,17 +387,74 @@ export class DualStreamAudioEngine {
 
   reset() {
     this.pause()
+    this.#streamUrl = ''
     this.#video.removeAttribute('src')
     this.#video.load()
     this.flushTranslated()
   }
 
-  seekTo(seconds) {
+  #maxSeekableEnd() {
+    const s = this.#video.seekable
+    let maxEnd = this.bufferedEnd
+    for (let i = 0; i < s.length; i++) {
+      if (s.end(i) > maxEnd) maxEnd = s.end(i)
+    }
+    return maxEnd
+  }
+
+  #isTimeSeekable(targetSec) {
+    const s = this.#video.seekable
+    for (let i = 0; i < s.length; i++) {
+      if (targetSec >= s.start(i) - 0.5 && targetSec <= s.end(i) + 0.5) return true
+    }
+    return false
+  }
+
+  #waitMetadataLoaded(timeoutMs = 3000) {
+    if (this.#video.readyState >= 1) return Promise.resolve(true)
+    return new Promise((resolve) => {
+      const done = (ok) => {
+        clearTimeout(timer)
+        this.#video.removeEventListener('loadedmetadata', onReady)
+        this.#video.removeEventListener('error', onErr)
+        resolve(ok)
+      }
+      const onReady = () => done(true)
+      const onErr = () => done(false)
+      const timer = setTimeout(() => done(false), timeoutMs)
+      this.#video.addEventListener('loadedmetadata', onReady, { once: true })
+      this.#video.addEventListener('error', onErr, { once: true })
+    })
+  }
+
+  async seekTo(seconds, { allowReload = true } = {}) {
     const dur = this.duration
-    if (!dur) return
+    if (!dur) return 0
     const target = Math.max(0, Math.min(dur, seconds))
     this.flushTranslated()
-    this.#video.currentTime = target
+
+    if (this.#isTimeSeekable(target) || !allowReload || !this.#streamUrl) {
+      const hasSeekable = this.#video.seekable.length > 0
+      const safeTarget =
+        hasSeekable && !this.#isTimeSeekable(target)
+          ? Math.min(target, this.#maxSeekableEnd())
+          : target
+      this.#video.currentTime = safeTarget
+      return safeTarget
+    }
+
+    // Re-request stream URL so cached MP4 serves 206 Partial Content with full Range support
+    const sep = this.#streamUrl.includes('?') ? '&' : '?'
+    this.#video.src = `${this.#streamUrl}${sep}r=${Date.now()}`
+    this.#video.load()
+    await this.#waitMetadataLoaded(3000)
+    this.#video.playbackRate = this.#rate
+
+    const finalTarget = this.#isTimeSeekable(target)
+      ? target
+      : Math.min(target, this.#maxSeekableEnd() || target)
+    this.#video.currentTime = finalTarget
+    return finalTarget
   }
 
   setRate(rate) {
