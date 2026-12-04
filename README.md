@@ -1,16 +1,15 @@
-# Gemini 4 Live Speech Translation Demo
+# Gemini 4 Live YouTube Real-Time Speech Translation
 
-Play built-in Chinese/English speech recordings or any local audio file in the browser while hearing real-time simultaneous voice translation in your chosen target language via Google's `gemini-4-live-translate` and `gemini-4-live` models.
+Watch and play any YouTube video directly in the browser while hearing real-time simultaneous voice translation in your chosen target language via Google's `gemini-4-live-translate` and `gemini-4-live` models.
 
-## Protocol & Audio Pipeline
+## How It Works
 
-- **Server Proxy (`vite.config.js`)**: Relays `/gemini/live` WebSocket frames to `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` without exposing the API key to the browser. Reads `GEMINI_API_KEY` / `GOOGLE_API_KEY` from environment or falls back to `~/.config/magpie/providers.json`.
-- **Setup Schema (`v1beta`)**:
-  - `gemini-4-live-translate`: places `translationConfig: { targetLanguageCode, echoTargetLanguage: false }` inside `setup.generationConfig`.
-  - `gemini-4-live`: uses `thinkingConfig: { thinkingLevel: 'MINIMAL' }` plus an interpreter `systemInstruction`.
-- **Dual-Track Audio Mixer (`src/models/audio-engine.js`)**:
-  - Resamples source audio to 16 kHz mono PCM16 and streams 100 ms frames paced by the playback clock.
-  - Filters out filler silent chunks returned while the model buffers context so playback latency never drifts, and triggers smooth auto-ducking on the original track only when active translated speech (`peak > 0.008`) is playing.
+- **YouTube Stream Proxy (`src/server/youtube-stream.js` & `vite.config.js`)**:
+  - Resolves video metadata via YouTube oEmbed and streams progressive MP4 video+audio via `uvx --with yt-dlp-ejs yt-dlp --js-runtimes node` with disk caching and HTTP `206` Range support.
+  - Relays `/gemini/live` WebSocket frames to `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` without exposing the API key to the browser. Reads `GEMINI_API_KEY` / `GOOGLE_API_KEY` or falls back to `~/.config/magpie/providers.json`.
+- **Live Video Capture & Dual-Track Audio (`src/models/audio-engine.js`)**:
+  - Uses `MediaElementAudioSourceNode` + an inline `AudioWorklet` to downsample the playing YouTube `<video>` audio pre-fader into 16 kHz mono PCM16 frames (100 ms each) even when original speaker output is muted or ducked.
+  - Filters out filler silent chunks returned while the model buffers context so playback latency never drifts, and smoothly auto-ducks the original video audio only while active translated speech (`peak > 0.008`) is speaking.
 
 ## Run
 

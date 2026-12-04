@@ -78,6 +78,8 @@ const evaluate = async (expression) => {
 const snapshot = () =>
   evaluate(`JSON.stringify({
     conn: document.querySelector('[data-conn]').textContent,
+    title: document.querySelector('[data-video-title]').textContent,
+    readyState: document.querySelector('[data-video]').readyState,
     played: parseFloat(document.querySelector('[data-stat-played]').textContent),
     sent: parseFloat(document.querySelector('[data-stat-sent]').textContent),
     latency: document.querySelector('[data-stat-latency]').textContent,
@@ -86,51 +88,51 @@ const snapshot = () =>
     chunks: Number(document.querySelector('[data-stat-chunks]').textContent),
     src: document.querySelector('[data-live-source]').innerText.trim(),
     dst: document.querySelector('[data-live-translated]').innerText.trim(),
-    segs: document.querySelectorAll('[data-segments] li').length,
   })`).then(JSON.parse)
 
 try {
   await send('Runtime.enable')
   await send('Page.enable')
-  await sleep(1200)
+  await sleep(1800)
 
-  const sampleCount = await evaluate(`document.querySelectorAll('[data-sample] option').length`)
-  if (!sampleCount) throw new Error('No sample options rendered')
-  console.log('samples loaded:', sampleCount)
+  const presets = await evaluate(`document.querySelectorAll('[data-preset] option').length`)
+  if (!presets) throw new Error('No YouTube preset options rendered')
+  const initial = await snapshot()
+  console.log('Initial video:', initial.title, '| presets:', presets)
 
   await evaluate(`document.querySelector('[data-action="toggle"]').click()`)
 
   let s1
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 8; i++) {
     await sleep(2000)
     s1 = await snapshot()
     console.log(
-      `[en ${(i + 1) * 2}s] ${s1.conn} | played=${s1.played}s sent=${s1.sent}s tts=${s1.ttsSec}s lat=${s1.latency} | dst=${s1.dst.slice(0, 60)}`,
+      `[en ${(i + 1) * 2}s] ${s1.conn} | rs=${s1.readyState} played=${s1.played}s frames=${s1.frames} tts=${s1.ttsSec}s | dst=${s1.dst.slice(0, 60)}`,
     )
   }
 
-  if (s1.played < 8 || s1.ttsSec <= 0 || !s1.src || !s1.dst) {
-    throw new Error(`English phase assertion failed: ${JSON.stringify(s1)}`)
+  if (s1.readyState < 2 || s1.played < 5 || s1.frames < 40 || s1.ttsSec <= 0 || !s1.src || !s1.dst) {
+    throw new Error(`YouTube zh->en assertion failed: ${JSON.stringify(s1)}`)
   }
 
-  console.log('Switching target language to ja while playing...')
+  console.log('Loading second YouTube URL (https://youtu.be/Ea6ajW5hcCY) while keeping flow...')
   await evaluate(`
-    const sel = document.querySelector('[data-target-lang]');
-    sel.value = 'ja';
-    sel.dispatchEvent(new Event('change', { bubbles: true }));
+    const inp = document.querySelector('[data-yt-input]');
+    inp.value = 'https://youtu.be/Ea6ajW5hcCY';
+    document.querySelector('[data-action="load-yt"]').click();
   `)
 
   let s2
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 9; i++) {
     await sleep(2000)
     s2 = await snapshot()
     console.log(
-      `[ja ${(i + 1) * 2}s] ${s2.conn} | played=${s2.played}s tts=${s2.ttsSec}s | dst=${s2.dst.slice(0, 60)}`,
+      `[yt2 ${(i + 1) * 2}s] ${s2.conn} | rs=${s2.readyState} played=${s2.played}s frames=${s2.frames} tts=${s2.ttsSec}s | title=${s2.title.slice(0, 32)} | dst=${s2.dst.slice(0, 50)}`,
     )
   }
 
-  if (s2.played <= s1.played || s2.ttsSec <= s1.ttsSec || errors.length > 0) {
-    throw new Error(`Japanese hot-switch assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
+  if (s2.readyState < 2 || s2.played < 4 || s2.frames < 30 || s2.ttsSec <= 0 || errors.length > 0) {
+    throw new Error(`YouTube second URL assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
   }
 
   console.log('browser-check PASSED')

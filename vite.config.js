@@ -1,8 +1,14 @@
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import WebSocket, { WebSocketServer } from 'ws'
+import {
+  extractVideoId,
+  fetchYoutubeInfo,
+  serveYoutubeStream,
+  YOUTUBE_PRESETS,
+} from './src/server/youtube-stream.js'
 
 const LOCAL_WS_PATH = '/gemini/live'
 const UPSTREAM_HOST = 'generativelanguage.googleapis.com'
@@ -24,158 +30,61 @@ function resolveApiKey(env) {
   return { key: '', source: 'missing' }
 }
 
-function parseWavDuration(filePath) {
-  try {
-    const fd = readFileSync(filePath)
-    if (fd.length < 44) return 0
-    const byteRate = fd.readUInt32LE(28)
-    let offset = 12
-    while (offset + 8 <= fd.length) {
-      const id = fd.toString('ascii', offset, offset + 4)
-      const size = fd.readUInt32LE(offset + 4)
-      if (id === 'data' && byteRate > 0) return Number((size / byteRate).toFixed(1))
-      offset += 8 + size
-    }
-  } catch {
-    return 0
-  }
-  return 0
-}
-
-function buildSampleCatalog() {
-  const samples = []
-  const ttsSamples = [
-    {
-      id: 'zh-podcast-ai-v3',
-      lang: 'zh',
-      category: '播客',
-      title: 'AI 新闻评论（李峥 v3）',
-      filePath: '/Users/nocoo/workspace/references/tts/lizheng-v3.wav',
-      mime: 'audio/wav',
-    },
-    {
-      id: 'zh-podcast-ai-v1',
-      lang: 'zh',
-      category: '播客',
-      title: 'AI 新闻评论（李峥 v1）',
-      filePath: '/Users/nocoo/workspace/references/tts/lizheng.wav',
-      mime: 'audio/wav',
-    },
-  ]
-
-  for (const item of ttsSamples) {
-    if (!existsSync(item.filePath)) continue
-    samples.push({ ...item, duration: parseWavDuration(item.filePath) })
-  }
-
-  const sttBase = '/Users/nocoo/workspace/references/stt/evals'
-  const manifestPath = join(sttBase, 'manifest.json')
-  if (existsSync(manifestPath)) {
-    try {
-      const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'))
-      for (const item of manifest.evals ?? []) {
-        const filePath = join(sttBase, item.audio)
-        if (!existsSync(filePath)) continue
-        samples.push({
-          id: item.id,
-          lang: item.lang,
-          category: item.subject,
-          title: item.title,
-          duration: item.duration ?? 0,
-          filePath,
-          mime: 'audio/mpeg',
-        })
-      }
-    } catch {
-      // Ignore malformed manifest
-    }
-  }
-
-  return samples
-}
-
-function sendSampleFile(req, res, entry) {
-  const stat = statSync(entry.filePath)
-  const total = stat.size
-  res.setHeader('content-type', entry.mime)
-  res.setHeader('accept-ranges', 'bytes')
-  res.setHeader('cache-control', 'no-cache')
-
-  const range = req.headers.range
-  if (range) {
-    const match = /^bytes=(\d*)-(\d*)$/.exec(range)
-    if (!match) {
-      res.statusCode = 416
-      res.setHeader('content-range', `bytes */${total}`)
-      res.end()
-      return
-    }
-    const start = match[1] ? Number(match[1]) : 0
-    const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1
-    if (start > end || start >= total) {
-      res.statusCode = 416
-      res.setHeader('content-range', `bytes */${total}`)
-      res.end()
-      return
-    }
-    res.statusCode = 206
-    res.setHeader('content-range', `bytes ${start}-${end}/${total}`)
-    res.setHeader('content-length', end - start + 1)
-    createReadStream(entry.filePath, { start, end }).pipe(res)
-    return
-  }
-
-  res.setHeader('content-length', total)
-  createReadStream(entry.filePath).pipe(res)
-}
-
 function clampCloseCode(code) {
   if (!code || code === 1005 || code === 1006 || code === 1015) return 1000
   if (code < 1000 || (code >= 1004 && code <= 1006) || code >= 5000) return 1011
   return code
 }
 
+function sendJson(res, status, data) {
+  res.statusCode = status
+  res.setHeader('content-type', 'application/json')
+  res.end(JSON.stringify(data))
+}
+
 function geminiLivePlugin(env) {
   const { key: apiKey, source: keySource } = resolveApiKey(env)
-  const catalog = buildSampleCatalog()
-  const byId = new Map(catalog.map((s) => [s.id, s]))
 
   return {
     name: 'gemini-live-translate-proxy',
     configureServer(server) {
       server.middlewares.use('/api/config', (_req, res) => {
-        res.setHeader('content-type', 'application/json')
-        res.end(
-          JSON.stringify({
-            ready: Boolean(apiKey),
-            keySource,
-            wsPath: LOCAL_WS_PATH,
-            models: MODELS,
-          }),
-        )
+        sendJson(res, 200, {
+          ready: Boolean(apiKey),
+          keySource,
+          wsPath: LOCAL_WS_PATH,
+          models: MODELS,
+        })
       })
 
-      server.middlewares.use('/api/samples', (_req, res) => {
-        res.setHeader('content-type', 'application/json')
-        res.end(
-          JSON.stringify({
-            samples: catalog.map(({ id, lang, category, title, duration }) => ({
-              id,
-              lang,
-              category,
-              title,
-              duration,
-              url: `/samples/${encodeURIComponent(id)}`,
-            })),
-          }),
-        )
+      server.middlewares.use('/api/youtube/presets', (_req, res) => {
+        sendJson(res, 200, { presets: YOUTUBE_PRESETS })
       })
 
-      server.middlewares.use('/samples', (req, res, next) => {
-        const id = decodeURIComponent((req.url ?? '/').split('?')[0]).replace(/^\/+/, '')
-        const entry = byId.get(id)
-        if (!entry) return next()
-        sendSampleFile(req, res, entry)
+      server.middlewares.use('/api/youtube/info', async (req, res) => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const videoId = extractVideoId(url.searchParams.get('url'))
+        if (!videoId) {
+          sendJson(res, 400, { error: '请输入有效的 YouTube 链接或 11 位 Video ID' })
+          return
+        }
+        try {
+          const info = await fetchYoutubeInfo(videoId)
+          sendJson(res, 200, info)
+        } catch (err) {
+          sendJson(res, 500, { error: err.message })
+        }
+      })
+
+      server.middlewares.use('/api/youtube/stream', (req, res) => {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        const videoId = extractVideoId(url.searchParams.get('v'))
+        if (!videoId) {
+          res.statusCode = 400
+          res.end('Invalid YouTube video ID')
+          return
+        }
+        serveYoutubeStream(req, res, videoId)
       })
 
       const wss = new WebSocketServer({ noServer: true })

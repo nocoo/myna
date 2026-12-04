@@ -1,31 +1,51 @@
-import { execFileSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import WebSocket from 'ws'
 
 const BASE_HTTP = process.argv[2] ?? 'http://localhost:5200'
 const BASE_WS = BASE_HTTP.replace(/^http/, 'ws') + '/gemini/live'
+const TEST_VIDEO = 'https://www.youtube.com/watch?v=KRk_QW2vnlo'
 
 const cfg = await fetch(`${BASE_HTTP}/api/config`).then((r) => r.json())
-if (!cfg.ready) {
-  throw new Error(`API key not configured (keySource=${cfg.keySource})`)
-}
+if (!cfg.ready) throw new Error(`API key not configured (keySource=${cfg.keySource})`)
 
-const { samples } = await fetch(`${BASE_HTTP}/api/samples`).then((r) => r.json())
-if (!samples?.length) {
-  throw new Error('No samples returned from /api/samples')
-}
-console.log('samples:', samples.length, 'first:', samples[0].id)
+const { presets } = await fetch(`${BASE_HTTP}/api/youtube/presets`).then((r) => r.json())
+if (!presets?.length) throw new Error('No YouTube presets returned')
 
-const sampleRes = await fetch(`${BASE_HTTP}${samples[0].url}`, { headers: { Range: 'bytes=0-1048575' } })
-if (!sampleRes.ok && sampleRes.status !== 206) throw new Error(`Failed to fetch sample: ${sampleRes.status}`)
-const audioBuf = Buffer.from(await sampleRes.arrayBuffer())
+const info = await fetch(`${BASE_HTTP}/api/youtube/info?url=${encodeURIComponent(TEST_VIDEO)}`).then((r) => r.json())
+if (!info.streamUrl) throw new Error(`Failed to resolve YouTube info: ${JSON.stringify(info)}`)
+console.log('YouTube video:', info.videoId, '|', info.title)
 
-const speechPcm = execFileSync(
-  'ffmpeg',
-  ['-v', 'error', '-t', '5', '-i', `${BASE_HTTP}${samples[0].url}`, '-ar', '16000', '-ac', '1', '-f', 's16le', 'pipe:1'],
-)
-console.log('fetched range bytes:', audioBuf.length, 'decoded pcm bytes:', speechPcm.length)
-const pcm = Buffer.concat([speechPcm, Buffer.alloc(16000 * 2 * 2)])
+const pcmChunks = []
+await new Promise((resolve, reject) => {
+  const ff = spawn('ffmpeg', [
+    '-v',
+    'error',
+    '-t',
+    '6',
+    '-i',
+    `${BASE_HTTP}${info.streamUrl}`,
+    '-ar',
+    '16000',
+    '-ac',
+    '1',
+    '-f',
+    's16le',
+    'pipe:1',
+  ])
+  let stderr = ''
+  ff.stdout.on('data', (c) => pcmChunks.push(c))
+  ff.stderr.on('data', (c) => {
+    stderr += c.toString()
+  })
+  ff.on('close', (code) => {
+    if (code === 0 && pcmChunks.length > 0) resolve()
+    else reject(new Error(`ffmpeg failed (${code}): ${stderr}`))
+  })
+})
+
+const pcm = Buffer.concat([...pcmChunks, Buffer.alloc(16000 * 2 * 2)])
+console.log('Decoded YouTube PCM bytes:', pcm.length)
 
 const ws = new WebSocket(BASE_WS)
 let setupOk = false
@@ -34,7 +54,7 @@ let inTx = ''
 let outTx = ''
 
 await new Promise((resolve, reject) => {
-  const timer = setTimeout(() => reject(new Error('Proxy check timed out')), 20000)
+  const timer = setTimeout(() => reject(new Error('Proxy check timed out')), 25000)
 
   ws.on('open', () => {
     ws.send(
@@ -70,7 +90,7 @@ await new Promise((resolve, reject) => {
       if (ws.readyState === WebSocket.OPEN) {
         ws.send(JSON.stringify({ realtimeInput: { audioStreamEnd: true } }))
       }
-      await sleep(4500)
+      await sleep(5000)
       clearTimeout(timer)
       ws.close(1000)
       resolve()
@@ -85,9 +105,7 @@ await new Promise((resolve, reject) => {
       if (part.inlineData?.data) {
         const b = Buffer.from(part.inlineData.data, 'base64')
         let peak = 0
-        for (let i = 0; i + 1 < b.length; i += 2) {
-          peak = Math.max(peak, Math.abs(b.readInt16LE(i)))
-        }
+        for (let i = 0; i + 1 < b.length; i += 2) peak = Math.max(peak, Math.abs(b.readInt16LE(i)))
         if (peak > 260) speechChunks++
       }
     }
@@ -101,6 +119,6 @@ await new Promise((resolve, reject) => {
 
 console.log({ setupOk, speechChunks, inTx: inTx.trim(), outTx: outTx.trim() })
 if (!setupOk || speechChunks === 0 || !inTx.trim() || !outTx.trim()) {
-  throw new Error('Proxy check assertions failed')
+  throw new Error('YouTube proxy check assertions failed')
 }
 console.log('proxy-check PASSED')

@@ -1,7 +1,6 @@
-import { decodeAudioDataBuffer, DualStreamAudioEngine, UPLINK_RATE } from '../models/audio-engine.js'
+import { DualStreamAudioEngine } from '../models/audio-engine.js'
 import { GeminiLiveClient, TARGET_LANGUAGES } from '../models/gemini-live-client.js'
 
-const FRAME_SAMPLES = 1600 // 100 ms @ 16 kHz
 const SENTENCE_END_RE = /[。？！.?!]\s*$/
 
 function appendTranscript(prev, chunk) {
@@ -12,10 +11,15 @@ function appendTranscript(prev, chunk) {
 }
 
 export class TranslatorViewModel {
+  #videoEl
+  #audio
   #config = null
-  #samples = []
-  #selectedSampleId = ''
-  #localTrackMeta = null
+  #presets = []
+  #selectedPresetId = ''
+  #youtubeInput = ''
+  #currentVideo = null
+  #loadingVideo = false
+
   #targetLanguage = 'en'
   #manualLanguageLocked = false
   #model = 'gemini-4-live-translate'
@@ -25,16 +29,10 @@ export class TranslatorViewModel {
   #translatedVolume = 1.0
   #rate = 1.0
 
-  #ctx = null
-  #audio = null
-  #track = null
-  #trackIdLoaded = ''
   #client = null
   #closingClient = false
-
   #phase = 'idle'
   #phaseDetail = ''
-  #sentSamples = 0
   #firstStreamSentAt = 0
   #firstVoiceLatencyMs = null
   #uplinkFrames = 0
@@ -50,6 +48,48 @@ export class TranslatorViewModel {
   #raf = 0
   #subscribers = new Set()
 
+  constructor(videoEl) {
+    this.#videoEl = videoEl
+    this.#audio = new DualStreamAudioEngine(videoEl)
+    this.#wireMediaEvents()
+  }
+
+  #wireMediaEvents() {
+    this.#audio.onUplinkFrame(({ pcm16 }) => {
+      if (!this.#client || this.#loadingVideo || !this.#audio.playing) return
+      if (!this.#firstStreamSentAt) this.#firstStreamSentAt = performance.now()
+      this.#client.sendPcm16(pcm16)
+      this.#uplinkFrames++
+    })
+
+    this.#videoEl.addEventListener('waiting', () => {
+      if (this.#phase === 'streaming') {
+        this.#setPhase('streaming', '缓冲 YouTube 流中…')
+      }
+    })
+
+    this.#videoEl.addEventListener('playing', () => {
+      if (this.#phase === 'streaming' || this.#phase === 'ready') {
+        this.#setPhase('streaming', '')
+      }
+    })
+
+    this.#videoEl.addEventListener('loadedmetadata', () => this.#notify())
+    this.#videoEl.addEventListener('progress', () => this.#notify())
+
+    this.#videoEl.addEventListener('ended', () => {
+      this.#endOfTrack()
+    })
+
+    this.#videoEl.addEventListener('error', () => {
+      if (!this.#videoEl.src) return
+      this.#closeSession()
+      cancelAnimationFrame(this.#raf)
+      this.#raf = 0
+      this.#setPhase('error', 'YouTube 视频流加载失败，请重试或换一个链接')
+    })
+  }
+
   subscribe(fn) {
     this.#subscribers.add(fn)
     fn(this.snapshot())
@@ -62,19 +102,19 @@ export class TranslatorViewModel {
   }
 
   snapshot() {
-    const activeSample = this.currentSample()
-    const levels = this.#audio
-      ? this.#audio.sampleLevels()
-      : { sourceDb: -90, translatedDb: -90, isDucking: false }
-    const duration = this.#track?.duration ?? activeSample?.duration ?? 0
-    const position = this.#audio?.position ?? 0
+    const levels = this.#audio.sampleLevels()
+    const duration = this.#audio.duration
+    const position = this.#audio.position
+    const bufferedEnd = this.#audio.bufferedEnd
 
     return {
       config: this.#config,
-      samples: this.#samples,
-      selectedSampleId: this.#selectedSampleId,
-      localTrackMeta: this.#localTrackMeta,
-      activeSample,
+      presets: this.#presets,
+      selectedPresetId: this.#selectedPresetId,
+      youtubeInput: this.#youtubeInput,
+      currentVideo: this.#currentVideo,
+      loadingVideo: this.#loadingVideo,
+      videoReadyState: this.#audio.readyState,
       languages: TARGET_LANGUAGES,
       targetLanguage: this.#targetLanguage,
       model: this.#model,
@@ -84,12 +124,12 @@ export class TranslatorViewModel {
       rate: this.#rate,
       phase: this.#phase,
       phaseDetail: this.#phaseDetail,
-      playing: Boolean(this.#audio?.playing),
+      playing: this.#audio.playing,
       hasSession: Boolean(this.#client),
       position,
       duration,
-      peaks: this.#track?.peaks ?? null,
-      sentSec: this.#sentSamples / UPLINK_RATE,
+      bufferedEnd,
+      sentSec: this.#uplinkFrames * 0.1,
       firstVoiceLatencyMs: this.#firstVoiceLatencyMs,
       translatedAudioSec: this.#translatedAudioSec,
       uplinkFrames: this.#uplinkFrames,
@@ -104,71 +144,28 @@ export class TranslatorViewModel {
     }
   }
 
-  currentSample() {
-    if (this.#localTrackMeta && this.#selectedSampleId === this.#localTrackMeta.id) {
-      return this.#localTrackMeta
-    }
-    return this.#samples.find((s) => s.id === this.#selectedSampleId) ?? this.#samples[0] ?? null
-  }
-
   async boot() {
-    const [config, samplesRes] = await Promise.all([
+    const [config, presetsRes] = await Promise.all([
       fetch('/api/config').then((r) => r.json()),
-      fetch('/api/samples').then((r) => r.json()),
+      fetch('/api/youtube/presets').then((r) => r.json()),
     ])
     this.#config = config
-    this.#samples = samplesRes.samples ?? []
-    this.#selectedSampleId = this.#samples[0]?.id ?? ''
+    this.#presets = presetsRes.presets ?? []
     if (!config.ready) {
       this.#setPhase('error', '未检测到 GEMINI_API_KEY 或 ~/.config/magpie/providers.json')
       return
     }
-    this.#setPhase('idle')
+    const first = this.#presets[0]
+    if (first) {
+      await this.loadYoutubeUrl(first.videoId, { autoPlay: false })
+    } else {
+      this.#setPhase('idle')
+    }
   }
 
   #setPhase(phase, detail = '') {
     this.#phase = phase
     this.#phaseDetail = detail
-    this.#notify()
-  }
-
-  async #ensureAudioContext() {
-    if (!this.#ctx) {
-      this.#ctx = new AudioContext()
-      this.#audio = new DualStreamAudioEngine(this.#ctx)
-      this.#audio.setMix({
-        mode: this.#mixMode,
-        sourceVolume: this.#sourceVolume,
-        translatedVolume: this.#translatedVolume,
-      })
-    }
-    if (this.#ctx.state === 'suspended') {
-      await this.#ctx.resume()
-    }
-  }
-
-  async #ensureTrackLoaded() {
-    await this.#ensureAudioContext()
-    const sample = this.currentSample()
-    if (!sample) throw new Error('没有可用的音频样本')
-    if (this.#track && this.#trackIdLoaded === sample.id) return
-
-    let buffer
-    if (sample.arrayBuffer) {
-      buffer = sample.arrayBuffer.slice(0)
-    } else {
-      const res = await fetch(sample.url)
-      if (!res.ok) throw new Error(`音频加载失败: ${res.status}`)
-      buffer = await res.arrayBuffer()
-    }
-
-    const decoded = await decodeAudioDataBuffer(this.#ctx, buffer)
-    this.#track = decoded
-    this.#trackIdLoaded = sample.id
-    if (this.#localTrackMeta && sample.id === this.#localTrackMeta.id) {
-      this.#localTrackMeta.duration = decoded.duration
-    }
-    this.#audio.loadTrack(decoded)
     this.#notify()
   }
 
@@ -181,7 +178,6 @@ export class TranslatorViewModel {
   }
 
   #resetTelemetryAndTranscripts() {
-    this.#sentSamples = 0
     this.#firstStreamSentAt = 0
     this.#firstVoiceLatencyMs = null
     this.#uplinkFrames = 0
@@ -240,12 +236,12 @@ export class TranslatorViewModel {
     client.on('outputTranscript', ({ text }) => {
       if (this.#client !== client) return
       this.#translatedLive = appendTranscript(this.#translatedLive, text)
-      this.#maybeCommitSegment(this.#audio?.position ?? 0)
+      this.#maybeCommitSegment(this.#audio.position)
       this.#notify()
     })
 
     client.on('audio', ({ pcm16, sampleRate }) => {
-      if (this.#client !== client || !this.#audio) return
+      if (this.#client !== client) return
       const res = this.#audio.enqueueTranslatedPcm(pcm16, sampleRate)
       if (res.scheduled) this.#downlinkChunks++
       if (res.isSpeech) {
@@ -260,7 +256,7 @@ export class TranslatorViewModel {
 
     client.on('turnComplete', () => {
       if (this.#client !== client) return
-      this.#commitCurrentSegment(this.#audio?.position ?? 0)
+      this.#commitCurrentSegment(this.#audio.position)
       if (this.#phase === 'stopping') {
         this.#finish()
         return
@@ -277,7 +273,7 @@ export class TranslatorViewModel {
       if (this.#client !== client) return
       this.#client = null
       if (this.#closingClient) return
-      this.#audio?.pause()
+      this.#audio.pause()
       cancelAnimationFrame(this.#raf)
       this.#raf = 0
       this.#setPhase('closed', `连接已关闭 (${code}) ${reason}`.trim())
@@ -288,43 +284,17 @@ export class TranslatorViewModel {
     this.#setPhase('ready')
   }
 
-  #sendUpTo(seconds) {
-    if (!this.#client || !this.#track?.pcm16) return
-    const target = Math.min(this.#track.pcm16.length, Math.floor(seconds * UPLINK_RATE))
-    while (target - this.#sentSamples >= FRAME_SAMPLES) {
-      const slice = this.#track.pcm16.subarray(this.#sentSamples, this.#sentSamples + FRAME_SAMPLES)
-      if (!this.#firstStreamSentAt) this.#firstStreamSentAt = performance.now()
-      this.#client.sendPcm16(slice)
-      this.#sentSamples += FRAME_SAMPLES
-      this.#uplinkFrames++
-    }
-  }
-
   #loop = () => {
-    if (!this.#audio?.playing) return
-    const pos = this.#audio.position
-    this.#sendUpTo(pos)
+    if (!this.#audio.playing) return
     this.#notify()
-
-    if (pos >= this.#track.duration - 0.03) {
-      this.#endOfTrack()
-      return
-    }
     this.#raf = requestAnimationFrame(this.#loop)
   }
 
   #endOfTrack() {
-    this.#audio.pause()
-    this.#audio.seekTo(this.#track.duration)
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
-    if (this.#track?.pcm16 && this.#sentSamples < this.#track.pcm16.length) {
-      this.#client?.sendPcm16(this.#track.pcm16.subarray(this.#sentSamples))
-      this.#sentSamples = this.#track.pcm16.length
-      this.#uplinkFrames++
-    }
     this.#client?.endAudioStream()
-    this.#commitCurrentSegment(this.#track.duration)
+    this.#commitCurrentSegment(this.#audio.duration)
     this.#setPhase('stopping')
     setTimeout(() => {
       if (this.#phase === 'stopping') this.#finish()
@@ -336,15 +306,62 @@ export class TranslatorViewModel {
     this.#setPhase('done')
   }
 
+  async loadYoutubeUrl(rawInput, { autoPlay = false } = {}) {
+    const input = String(rawInput ?? '').trim()
+    if (!input) return
+    const wasPlaying = this.#audio.playing
+
+    cancelAnimationFrame(this.#raf)
+    this.#raf = 0
+    this.#closeSession()
+    this.#audio.reset()
+    this.#resetTelemetryAndTranscripts()
+
+    this.#loadingVideo = true
+    this.#setPhase('connecting', '正在解析 YouTube 视频流…')
+
+    try {
+      const res = await fetch(`/api/youtube/info?url=${encodeURIComponent(input)}`)
+      const data = await res.json()
+      if (!res.ok) throw new Error(data.error || `解析失败 (${res.status})`)
+
+      this.#currentVideo = data
+      this.#youtubeInput = data.watchUrl
+      this.#selectedPresetId = this.#presets.some((p) => p.videoId === data.videoId)
+        ? data.videoId
+        : ''
+
+      if (!this.#manualLanguageLocked) {
+        if (data.lang === 'en' && this.#targetLanguage === 'en') this.#targetLanguage = 'zh-CN'
+        else if (data.lang === 'zh' && this.#targetLanguage === 'zh-CN') this.#targetLanguage = 'en'
+      }
+
+      this.#audio.loadStream(data.streamUrl)
+      this.#loadingVideo = false
+      this.#setPhase('idle')
+
+      if (autoPlay || wasPlaying) {
+        await this.start()
+      }
+    } catch (err) {
+      this.#loadingVideo = false
+      this.#setPhase('error', err.message)
+    }
+  }
+
+  async selectPreset(videoId) {
+    if (!videoId) return
+    const wasPlaying = this.#audio.playing
+    await this.loadYoutubeUrl(videoId, { autoPlay: wasPlaying })
+  }
+
   async start() {
     if (!this.#config?.ready) {
       this.#setPhase('error', '未检测到可用的 Gemini API Key')
       return
     }
-    try {
-      await this.#ensureTrackLoaded()
-    } catch (err) {
-      this.#setPhase('error', err.message)
+    if (!this.#currentVideo) {
+      this.#setPhase('error', '请先加载一个 YouTube 视频')
       return
     }
 
@@ -357,16 +374,20 @@ export class TranslatorViewModel {
       }
     }
 
-    this.#sentSamples = Math.floor(this.#audio.position * UPLINK_RATE)
     this.#segmentStartSec = this.#audio.position
-    this.#audio.play(this.#rate)
+    try {
+      await this.#audio.play(this.#rate)
+    } catch (err) {
+      this.#setPhase('error', `视频播放启动失败: ${err.message}`)
+      return
+    }
     this.#setPhase('streaming')
     cancelAnimationFrame(this.#raf)
     this.#raf = requestAnimationFrame(this.#loop)
   }
 
   pause() {
-    if (!this.#audio?.playing) return
+    if (!this.#audio.playing) return
     this.#audio.pause()
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
@@ -379,7 +400,7 @@ export class TranslatorViewModel {
       await this.restart()
       return
     }
-    if (this.#audio?.playing) {
+    if (this.#audio.playing) {
       this.pause()
     } else {
       await this.start()
@@ -390,57 +411,10 @@ export class TranslatorViewModel {
     cancelAnimationFrame(this.#raf)
     this.#raf = 0
     this.#closeSession()
-    this.#audio?.reset()
+    this.#audio.pause()
+    this.#audio.seekTo(0)
     this.#resetTelemetryAndTranscripts()
     await this.start()
-  }
-
-  async selectSample(id) {
-    const wasPlaying = Boolean(this.#audio?.playing)
-    cancelAnimationFrame(this.#raf)
-    this.#raf = 0
-    this.#closeSession()
-    this.#audio?.reset()
-    this.#track = null
-    this.#trackIdLoaded = ''
-    this.#selectedSampleId = id
-    this.#resetTelemetryAndTranscripts()
-
-    const next = this.currentSample()
-    if (!this.#manualLanguageLocked && next) {
-      if (next.lang === 'en' && this.#targetLanguage === 'en') this.#targetLanguage = 'zh-CN'
-      else if (next.lang === 'zh' && this.#targetLanguage === 'zh-CN') this.#targetLanguage = 'en'
-    }
-
-    this.#setPhase('idle')
-    if (wasPlaying) await this.start()
-  }
-
-  async loadLocalFile(file) {
-    if (!file) return
-    const wasPlaying = Boolean(this.#audio?.playing)
-    cancelAnimationFrame(this.#raf)
-    this.#raf = 0
-    this.#closeSession()
-    this.#audio?.reset()
-    this.#track = null
-    this.#trackIdLoaded = ''
-    this.#resetTelemetryAndTranscripts()
-
-    const arrayBuffer = await file.arrayBuffer()
-    const id = `local-${Date.now()}`
-    this.#localTrackMeta = {
-      id,
-      lang: 'auto',
-      category: '本地文件',
-      title: file.name,
-      duration: 0,
-      arrayBuffer,
-    }
-    this.#selectedSampleId = id
-    await this.#ensureTrackLoaded()
-    this.#setPhase('idle')
-    if (wasPlaying) await this.start()
   }
 
   async setTargetLanguage(code) {
@@ -457,14 +431,14 @@ export class TranslatorViewModel {
   }
 
   async #hotSwapSession() {
-    const wasPlaying = Boolean(this.#audio?.playing)
+    const wasPlaying = this.#audio.playing
     const hasSession = Boolean(this.#client)
     if (!wasPlaying && !hasSession) {
       this.#notify()
       return
     }
-    this.#commitCurrentSegment(this.#audio?.position ?? 0)
-    this.#audio?.flushTranslated()
+    this.#commitCurrentSegment(this.#audio.position)
+    this.#audio.flushTranslated()
     this.#firstVoiceLatencyMs = null
     this.#firstStreamSentAt = 0
     this.#closeSession()
@@ -476,46 +450,45 @@ export class TranslatorViewModel {
 
     try {
       await this.#openSession()
-      this.#sentSamples = Math.floor(this.#audio.position * UPLINK_RATE)
       this.#setPhase('streaming')
     } catch (err) {
-      this.#audio?.pause()
+      this.#audio.pause()
       this.#setPhase('error', `切换重连失败: ${err.message}`)
     }
   }
 
   seekByRatio(ratio) {
-    if (!this.#track || !this.#audio) return
+    const dur = this.#audio.duration
+    if (!dur) return
     const clamped = Math.max(0, Math.min(1, ratio))
-    const targetSec = clamped * this.#track.duration
+    const targetSec = clamped * dur
     this.#commitCurrentSegment(this.#audio.position)
     this.#audio.seekTo(targetSec)
-    this.#sentSamples = Math.floor(targetSec * UPLINK_RATE)
     this.#segmentStartSec = targetSec
     this.#notify()
   }
 
   setMixMode(mode) {
     this.#mixMode = mode
-    this.#audio?.setMix({ mode })
+    this.#audio.setMix({ mode })
     this.#notify()
   }
 
   setSourceVolume(vol) {
     this.#sourceVolume = vol
-    this.#audio?.setMix({ sourceVolume: vol })
+    this.#audio.setMix({ sourceVolume: vol })
     this.#notify()
   }
 
   setTranslatedVolume(vol) {
     this.#translatedVolume = vol
-    this.#audio?.setMix({ translatedVolume: vol })
+    this.#audio.setMix({ translatedVolume: vol })
     this.#notify()
   }
 
   setRate(rate) {
     this.#rate = rate
-    this.#audio?.setRate(rate)
+    this.#audio.setRate(rate)
     this.#notify()
   }
 }

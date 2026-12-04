@@ -2,75 +2,64 @@ export const UPLINK_RATE = 16000
 export const DEFAULT_DOWNLINK_RATE = 24000
 export const SPEECH_PEAK_THRESHOLD = 0.008 // ~260 in Int16; distinguishes translated speech from filler silence
 
-function toInt16(channel) {
-  const out = new Int16Array(channel.length)
-  for (let i = 0; i < channel.length; i++) {
-    const s = channel[i] < -1 ? -1 : channel[i] > 1 ? 1 : channel[i]
-    out[i] = s < 0 ? s * 0x8000 : s * 0x7fff
+const WORKLET_CODE = `
+class Pcm16DownsamplerProcessor extends AudioWorkletProcessor {
+  constructor() {
+    super();
+    this.ratio = sampleRate / 16000;
+    this.phase = 0;
+    this.sum = 0;
+    this.count = 0;
+    this.out = new Int16Array(1600);
+    this.outIdx = 0;
   }
-  return out
-}
 
-function computePeaks(pcm16, buckets) {
-  const step = Math.max(1, Math.floor(pcm16.length / buckets))
-  const peaks = new Float32Array(buckets * 2)
-  for (let b = 0; b < buckets; b++) {
-    let min = 1
-    let max = -1
-    const start = b * step
-    const end = Math.min(pcm16.length, start + step)
-    for (let i = start; i < end; i++) {
-      const v = pcm16[i] / 32768
-      if (v < min) min = v
-      if (v > max) max = v
+  process(inputs) {
+    const input = inputs[0];
+    if (!input || input.length === 0) return true;
+    const ch0 = input[0];
+    const ch1 = input.length > 1 ? input[1] : null;
+    if (!ch0) return true;
+
+    for (let i = 0; i < ch0.length; i++) {
+      const sample = ch1 ? (ch0[i] + ch1[i]) * 0.5 : ch0[i];
+      this.sum += sample;
+      this.count++;
+      this.phase += 1;
+      if (this.phase >= this.ratio) {
+        this.phase -= this.ratio;
+        const avg = this.sum / this.count;
+        this.sum = 0;
+        this.count = 0;
+        const clamped = avg < -1 ? -1 : avg > 1 ? 1 : avg;
+        this.out[this.outIdx++] = clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff;
+        if (this.outIdx >= this.out.length) {
+          const copy = this.out;
+          this.port.postMessage(copy.buffer, [copy.buffer]);
+          this.out = new Int16Array(1600);
+          this.outIdx = 0;
+        }
+      }
     }
-    peaks[b * 2] = min
-    peaks[b * 2 + 1] = max
-  }
-  return peaks
-}
-
-function measureRmsDb(int16Slice) {
-  if (!int16Slice || int16Slice.length === 0) return -90
-  let sumSq = 0
-  for (let i = 0; i < int16Slice.length; i++) {
-    const v = int16Slice[i] / 32768
-    sumSq += v * v
-  }
-  const rms = Math.sqrt(sumSq / int16Slice.length)
-  return rms > 1e-5 ? Math.max(-90, 20 * Math.log10(rms)) : -90
-}
-
-export async function decodeAudioDataBuffer(ctx, arrayBuffer, bucketCount = 900) {
-  const decoded = await ctx.decodeAudioData(arrayBuffer)
-  const frames = Math.max(1, Math.ceil(decoded.duration * UPLINK_RATE))
-  const offline = new OfflineAudioContext(1, frames, UPLINK_RATE)
-  const source = offline.createBufferSource()
-  source.buffer = decoded
-  source.connect(offline.destination)
-  source.start()
-  const rendered = await offline.startRendering()
-  const pcm16 = toInt16(rendered.getChannelData(0))
-
-  return {
-    decoded,
-    pcm16,
-    duration: decoded.duration,
-    peaks: computePeaks(pcm16, bucketCount),
+    return true;
   }
 }
+registerProcessor('pcm16-downsampler', Pcm16DownsamplerProcessor);
+`
 
 export class DualStreamAudioEngine {
-  #ctx
-  #sourceGain
-  #translatedGain
-  #track = null
-  #sourceNode = null
-  #startedAt = 0
-  #offset = 0
-  #rate = 1
-  #playing = false
+  #video
+  #ctx = null
+  #mediaSource = null
+  #sourceGain = null
+  #translatedGain = null
+  #analyser = null
+  #analyserBuf = null
+  #workletNode = null
+  #silentSink = null
+  #initPromise = null
 
+  #frameCallbacks = new Set()
   #scheduledEnd = 0
   #activeTranslatedNodes = new Set()
   #speechIntervals = []
@@ -78,110 +67,139 @@ export class DualStreamAudioEngine {
   #sourceVolume = 0.85
   #translatedVolume = 1.0
   #isDucking = false
+  #rate = 1.0
 
-  constructor(ctx) {
-    this.#ctx = ctx
-    this.#sourceGain = ctx.createGain()
-    this.#translatedGain = ctx.createGain()
-    this.#sourceGain.gain.value = this.#sourceVolume
-    this.#translatedGain.gain.value = this.#translatedVolume
-    this.#sourceGain.connect(ctx.destination)
-    this.#translatedGain.connect(ctx.destination)
-  }
-
-  get context() {
-    return this.#ctx
+  constructor(videoEl) {
+    this.#video = videoEl
   }
 
   get playing() {
-    return this.#playing
+    return !this.#video.paused && !this.#video.ended
   }
 
   get duration() {
-    return this.#track?.duration ?? 0
+    const d = this.#video.duration
+    return Number.isFinite(d) ? d : 0
   }
 
   get position() {
-    if (!this.#track) return 0
-    if (!this.#playing) return this.#offset
-    const elapsed = (this.#ctx.currentTime - this.#startedAt) * this.#rate
-    return Math.min(this.#track.duration, this.#offset + elapsed)
+    return Number.isFinite(this.#video.currentTime) ? this.#video.currentTime : 0
   }
 
-  get pcm16() {
-    return this.#track?.pcm16 ?? null
+  get bufferedEnd() {
+    const b = this.#video.buffered
+    return b && b.length > 0 ? b.end(b.length - 1) : 0
   }
 
-  get peaks() {
-    return this.#track?.peaks ?? null
+  get readyState() {
+    return this.#video.readyState
   }
 
   get isDucking() {
     return this.#isDucking
   }
 
-  loadTrack(track) {
-    this.reset()
-    this.#track = track
+  onUplinkFrame(fn) {
+    this.#frameCallbacks.add(fn)
+    return () => this.#frameCallbacks.delete(fn)
+  }
+
+  async ensureGraph() {
+    if (!this.#initPromise) {
+      this.#initPromise = this.#setupGraph()
+    }
+    await this.#initPromise
+    if (this.#ctx.state === 'suspended') {
+      await this.#ctx.resume()
+    }
+  }
+
+  async #setupGraph() {
+    const ctx = new AudioContext()
+    this.#ctx = ctx
+
+    const source = ctx.createMediaElementSource(this.#video)
+    this.#mediaSource = source
+
+    this.#sourceGain = ctx.createGain()
+    this.#translatedGain = ctx.createGain()
+    this.#sourceGain.gain.value = this.#sourceVolume
+    this.#translatedGain.gain.value = this.#translatedVolume
+
+    this.#analyser = ctx.createAnalyser()
+    this.#analyser.fftSize = 1024
+    this.#analyserBuf = new Float32Array(this.#analyser.fftSize)
+
+    const blob = new Blob([WORKLET_CODE], { type: 'application/javascript' })
+    const workletUrl = URL.createObjectURL(blob)
+    try {
+      await ctx.audioWorklet.addModule(workletUrl)
+    } finally {
+      URL.revokeObjectURL(workletUrl)
+    }
+
+    const worklet = new AudioWorkletNode(ctx, 'pcm16-downsampler')
+    worklet.port.onmessage = (ev) => {
+      if (this.#video.paused || this.#video.ended || this.#video.seeking) return
+      const pcm16 = new Int16Array(ev.data)
+      for (const fn of this.#frameCallbacks) fn({ pcm16 })
+    }
+    this.#workletNode = worklet
+
+    // Silent sink keeps Chrome's pull-based graph driving the AudioWorklet even when sourceGain is 0
+    this.#silentSink = ctx.createGain()
+    this.#silentSink.gain.value = 0
+
+    source.connect(this.#sourceGain)
+    this.#sourceGain.connect(ctx.destination)
+
+    source.connect(this.#analyser)
+    source.connect(worklet)
+    worklet.connect(this.#silentSink)
+    this.#silentSink.connect(ctx.destination)
+
+    this.#translatedGain.connect(ctx.destination)
     this.updateMix()
   }
 
-  play(rate = this.#rate) {
-    if (!this.#track) return
-    if (this.#playing) this.pause()
-    const node = this.#ctx.createBufferSource()
-    node.buffer = this.#track.decoded
-    node.playbackRate.value = rate
-    node.connect(this.#sourceGain)
+  loadStream(streamUrl) {
+    this.pause()
+    this.#video.src = streamUrl
+    this.#video.load()
+    this.#video.playbackRate = this.#rate
+  }
+
+  async play(rate = this.#rate) {
+    await this.ensureGraph()
     this.#rate = rate
-    this.#startedAt = this.#ctx.currentTime
-    node.start(0, this.#offset)
-    this.#sourceNode = node
-    this.#playing = true
+    this.#video.playbackRate = rate
+    await this.#video.play()
     this.updateMix()
   }
 
   pause() {
-    if (!this.#playing) return
-    this.#offset = this.position
-    this.#playing = false
-    const node = this.#sourceNode
-    this.#sourceNode = null
-    if (node) {
-      try {
-        node.stop()
-      } catch {
-        // Ignore already-stopped source
-      }
-      node.disconnect()
-    }
+    if (!this.#video.paused) this.#video.pause()
     this.flushTranslated()
   }
 
   reset() {
     this.pause()
-    this.#offset = 0
+    this.#video.removeAttribute('src')
+    this.#video.load()
     this.flushTranslated()
   }
 
   seekTo(seconds) {
-    if (!this.#track) return
-    const target = Math.max(0, Math.min(this.#track.duration, seconds))
-    const wasPlaying = this.#playing
-    if (wasPlaying) this.pause()
-    else this.flushTranslated()
-    this.#offset = target
-    if (wasPlaying) this.play(this.#rate)
+    const dur = this.duration
+    if (!dur) return
+    const target = Math.max(0, Math.min(dur, seconds))
+    this.flushTranslated()
+    this.#video.currentTime = target
   }
 
   setRate(rate) {
     this.#rate = rate
-    if (this.#playing) {
-      const pos = this.position
-      this.pause()
-      this.#offset = pos
-      this.play(rate)
-    }
+    this.#video.playbackRate = rate
   }
 
   setMix({ mode, sourceVolume, translatedVolume }) {
@@ -192,7 +210,7 @@ export class DualStreamAudioEngine {
   }
 
   enqueueTranslatedPcm(int16Array, sampleRate = DEFAULT_DOWNLINK_RATE) {
-    if (!int16Array || int16Array.length === 0) {
+    if (!this.#ctx || !int16Array || int16Array.length === 0) {
       return { scheduled: false, isSpeech: false, duration: 0, peak: 0 }
     }
 
@@ -264,6 +282,7 @@ export class DualStreamAudioEngine {
   }
 
   updateMix() {
+    if (!this.#ctx || !this.#sourceGain || !this.#translatedGain) return
     const now = this.#ctx.currentTime
     this.#speechIntervals = this.#speechIntervals.filter((it) => it.end + 0.35 > now)
     const speechActive = this.#speechIntervals.some((it) => now >= it.start - 0.02 && now <= it.end + 0.28)
@@ -280,19 +299,25 @@ export class DualStreamAudioEngine {
 
   sampleLevels() {
     this.updateMix()
-    const now = this.#ctx.currentTime
-
     let sourceDb = -90
-    if (this.#playing && this.#track?.pcm16) {
-      const idx = Math.floor(this.position * UPLINK_RATE)
-      const win = Math.min(800, this.#track.pcm16.length - idx)
-      if (win > 0) sourceDb = measureRmsDb(this.#track.pcm16.subarray(idx, idx + win))
+    if (this.playing && this.#analyser && this.#analyserBuf) {
+      this.#analyser.getFloatTimeDomainData(this.#analyserBuf)
+      let sumSq = 0
+      for (let i = 0; i < this.#analyserBuf.length; i++) {
+        const v = this.#analyserBuf[i]
+        sumSq += v * v
+      }
+      const rms = Math.sqrt(sumSq / this.#analyserBuf.length)
+      sourceDb = rms > 1e-5 ? Math.max(-90, 20 * Math.log10(rms)) : -90
     }
 
     let translatedDb = -90
-    for (const it of this.#speechIntervals) {
-      if (now >= it.start && now <= it.end) {
-        translatedDb = Math.max(translatedDb, it.db)
+    if (this.#ctx) {
+      const now = this.#ctx.currentTime
+      for (const it of this.#speechIntervals) {
+        if (now >= it.start && now <= it.end) {
+          translatedDb = Math.max(translatedDb, it.db)
+        }
       }
     }
 

@@ -3,11 +3,15 @@ const $ = (sel) => document.querySelector(sel)
 export const el = {
   statusDot: $('[data-status-dot]'),
   conn: $('[data-conn]'),
-  samplePicker: $('[data-sample]'),
-  uploadBtn: $('[data-action="upload"]'),
-  fileInput: $('[data-file-input]'),
+  presetPicker: $('[data-preset]'),
+  ytForm: $('[data-yt-form]'),
+  ytInput: $('[data-yt-input]'),
   targetLang: $('[data-target-lang]'),
   modelPicker: $('[data-model]'),
+  video: $('[data-video]'),
+  videoTitle: $('[data-video-title]'),
+  videoChannel: $('[data-video-channel]'),
+  videoLink: $('[data-video-link]'),
   liveSource: $('[data-live-source]'),
   liveTranslated: $('[data-live-translated]'),
   translatedCard: $('[data-translated-card]'),
@@ -39,14 +43,16 @@ export const el = {
   chunks: $('[data-stat-chunks]'),
   time: $('[data-time]'),
   duration: $('[data-duration]'),
-  wave: $('[data-wave]'),
+  progressBar: $('[data-progress-bar]'),
+  progressBuffered: $('[data-progress-buffered]'),
+  progressPlayed: $('[data-progress-played]'),
 }
 
 const PHASE_MAP = {
-  idle: ['就绪', 'idle'],
-  connecting: ['连接 Gemini Live…', 'busy'],
+  idle: ['YouTube 就绪', 'idle'],
+  connecting: ['连接中…', 'busy'],
   ready: ['会话已就绪', 'ok'],
-  streaming: ['实时同传中', 'live'],
+  streaming: ['YouTube 实时同传中', 'live'],
   paused: ['已暂停', 'busy'],
   stopping: ['收尾最后译音…', 'busy'],
   done: ['播放完成', 'ok'],
@@ -63,44 +69,9 @@ function dbToPct(db) {
   return Math.max(0, Math.min(100, ((db + 60) / 54) * 100))
 }
 
-let renderedSamplesKey = ''
+let renderedPresetsKey = ''
 let renderedLangKey = ''
 let renderedSegCount = -1
-
-function drawWave(peaks, progress) {
-  const canvas = el.wave
-  const dpr = window.devicePixelRatio || 1
-  const cssW = canvas.clientWidth || 600
-  const cssH = canvas.clientHeight || 36
-  if (canvas.width !== Math.round(cssW * dpr) || canvas.height !== Math.round(cssH * dpr)) {
-    canvas.width = Math.round(cssW * dpr)
-    canvas.height = Math.round(cssH * dpr)
-  }
-  const ctx = canvas.getContext('2d')
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.clearRect(0, 0, cssW, cssH)
-
-  if (!peaks) {
-    ctx.fillStyle = 'rgba(125,135,148,0.25)'
-    ctx.fillRect(0, cssH / 2 - 1, cssW, 2)
-    return
-  }
-
-  const buckets = peaks.length / 2
-  const mid = cssH / 2
-  const stepW = cssW / buckets
-  const playedX = progress * cssW
-
-  for (let b = 0; b < buckets; b++) {
-    const x = b * stepW
-    const h = Math.max(1.5, (peaks[b * 2 + 1] - peaks[b * 2]) * mid * 0.9)
-    ctx.fillStyle = x <= playedX ? 'rgba(78,161,255,0.88)' : 'rgba(125,135,148,0.35)'
-    ctx.fillRect(x, mid - h / 2, Math.max(stepW - 0.6, 0.8), h)
-  }
-
-  ctx.fillStyle = '#e7ecf3'
-  ctx.fillRect(playedX, 0, 1.5, cssH)
-}
 
 export function renderView(state) {
   const [label, kind] = PHASE_MAP[state.phase] ?? PHASE_MAP.idle
@@ -108,19 +79,33 @@ export function renderView(state) {
   el.conn.dataset.kind = kind
   el.statusDot.dataset.kind = kind
 
-  const allSamples = state.localTrackMeta
-    ? [state.localTrackMeta, ...state.samples]
-    : state.samples
-  const samplesKey = `${allSamples.map((s) => `${s.id}:${s.duration}`).join('|')}@${state.selectedSampleId}`
-  if (samplesKey !== renderedSamplesKey) {
-    renderedSamplesKey = samplesKey
-    el.samplePicker.innerHTML = allSamples
-      .map((s) => {
-        const tag = s.lang === 'zh' ? '中文' : s.lang === 'en' ? 'EN' : '音频'
-        const dur = s.duration ? ` (${fmtTime(s.duration)})` : ''
-        return `<option value="${esc(s.id)}"${s.id === state.selectedSampleId ? ' selected' : ''}>${tag} · ${esc(s.category)} · ${esc(s.title)}${dur}</option>`
-      })
-      .join('')
+  const presetsKey = `${state.presets.map((p) => p.videoId).join('|')}@${state.selectedPresetId}`
+  if (presetsKey !== renderedPresetsKey) {
+    renderedPresetsKey = presetsKey
+    const customOpt = !state.selectedPresetId && state.currentVideo
+      ? `<option value="" selected>自定义 · ${esc(state.currentVideo.title)}</option>`
+      : ''
+    el.presetPicker.innerHTML =
+      customOpt +
+      state.presets
+        .map((p) => {
+          const tag = p.lang === 'zh' ? '中文' : 'EN'
+          return `<option value="${esc(p.videoId)}"${p.videoId === state.selectedPresetId ? ' selected' : ''}>${tag} · ${esc(p.title)}</option>`
+        })
+        .join('')
+  }
+
+  if (document.activeElement !== el.ytInput && state.youtubeInput && el.ytInput.value !== state.youtubeInput) {
+    el.ytInput.value = state.youtubeInput
+  }
+
+  if (state.currentVideo) {
+    el.videoTitle.textContent = state.currentVideo.title
+    el.videoChannel.textContent = state.currentVideo.channel
+    el.videoLink.href = state.currentVideo.watchUrl
+    if (el.video.poster !== state.currentVideo.thumbnailUrl) {
+      el.video.poster = state.currentVideo.thumbnailUrl
+    }
   }
 
   const langKey = `${state.languages.map((l) => l.code).join('|')}@${state.targetLanguage}`
@@ -139,7 +124,7 @@ export function renderView(state) {
   const langObj = state.languages.find((l) => l.code === state.targetLanguage)
   el.translatedLabel.textContent = `目标语音输出 · ${langObj ? langObj.label : state.targetLanguage}`
 
-  el.sourceBadge.textContent = state.playing ? '原音播放中' : '待机'
+  el.sourceBadge.textContent = state.playing ? 'YouTube 播放中' : '待机'
   el.sourceBadge.dataset.active = state.playing ? '1' : '0'
   el.translatedBadge.textContent = state.speechReceiving ? '正在配音输出' : state.playing ? '同传监听中' : '等待语音'
   el.translatedBadge.dataset.active = state.speechReceiving ? '1' : '0'
@@ -147,7 +132,7 @@ export function renderView(state) {
 
   el.liveSource.innerHTML = state.sourceLive
     ? `<span>${esc(state.sourceLive)}</span><span class="caret"></span>`
-    : '<span class="empty">点击「开始同传播放」后，一边听原音，一边实时收听目标语言配音…</span>'
+    : '<span class="empty">点击「开始同传播放」后，一边播放 YouTube 视频，一边实时收听目标语言配音…</span>'
 
   el.liveTranslated.innerHTML = state.translatedLive
     ? `<span>${esc(state.translatedLive)}</span><span class="caret"></span>`
@@ -192,6 +177,9 @@ export function renderView(state) {
   el.chunks.textContent = String(state.downlinkChunks)
 
   el.time.textContent = fmtTime(state.position)
-  el.duration.textContent = fmtTime(state.duration)
-  drawWave(state.peaks, state.duration ? state.position / state.duration : 0)
+  el.duration.textContent = state.duration ? fmtTime(state.duration) : '--:--'
+  const playedPct = state.duration ? Math.min(100, (state.position / state.duration) * 100) : 0
+  const bufferedPct = state.duration ? Math.min(100, (state.bufferedEnd / state.duration) * 100) : 0
+  el.progressPlayed.style.width = `${playedPct.toFixed(2)}%`
+  el.progressBuffered.style.width = `${bufferedPct.toFixed(2)}%`
 }
