@@ -256,7 +256,7 @@ export class TranslatorViewModel {
     this.#presets = presetsRes.presets ?? []
     this.#history = loadHistory()
     if (!config.ready) {
-      this.#setPhase('error', '未检测到 GEMINI_API_KEY 或 ~/.config/magpie/providers.json')
+      this.#setPhase('error', '未检测到 GEMINI_API_KEY 或 GOOGLE_API_KEY 环境变量')
       return
     }
     const first = this.#presets[0]

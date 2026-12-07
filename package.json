@@ -1,5 +1,8 @@
 {
-  "name": "gemini-4-live-translate-demo",
+  "name": "myna",
+  "version": "0.1.0",
+  "description": "Real-time simultaneous speech translation workbench for YouTube videos powered by Gemini 4 Live.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {

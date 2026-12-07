@@ -1,22 +1,38 @@
-# Gemini 4 Live YouTube Real-Time Speech Translation
+<div align="center">
 
-Watch and play any YouTube video directly in the browser while hearing real-time simultaneous voice translation in your chosen target language via Google's `gemini-4-live-translate` and `gemini-4-live` models.
+# 🦜 Myna
 
-## How It Works
+**Real-time simultaneous speech translation workbench for YouTube videos, powered by Gemini 4 Live.**
 
-- **YouTube Stream Proxy (`src/server/youtube-stream.js` & `vite.config.js`)**:
-  - Resolves video metadata via YouTube oEmbed and streams progressive MP4 video+audio via `uvx --with yt-dlp-ejs yt-dlp --js-runtimes node` with disk caching and HTTP `206` Range support.
-  - Relays `/gemini/live` WebSocket frames to `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent` without exposing the API key to the browser. Reads `GEMINI_API_KEY` / `GOOGLE_API_KEY` or falls back to `~/.config/magpie/providers.json`.
-- **Live Video Capture & Dual-Track Audio (`src/models/audio-engine.js`)**:
-  - Uses `MediaElementAudioSourceNode` + an inline `AudioWorklet` to downsample the playing YouTube `<video>` audio pre-fader into 16 kHz mono PCM16 frames (100 ms each) even when original speaker output is muted or ducked.
-  - Filters out filler silent chunks returned while the model buffers context so playback latency never drifts, and smoothly auto-ducks the original video audio only while active translated speech (`peak > 0.008`) is speaking.
+[![License: MIT](https://img.shields.io/badge/License-MIT-17150f.svg)](LICENSE)
 
-## Run
+</div>
+
+Myna streams any YouTube video directly in the browser while delivering low-latency simultaneous voice translation and a synchronized bilingual transcript via Google's `gemini-4-live-translate` and `gemini-4-live` models.
+
+## Features
+
+- **Delegate Desk Interface** — Broadsheet-inspired light workspace with an edge-to-edge video stage, waveform scrubber, bilingual transcript column, and a bottom delegate desk for session, channel, and mix controls.
+- **Numbered Language Channels** — Switch between 8 target languages (`en`, `zh-CN`, `ja`, `ko`, `es`, `fr`, `de`, `ru`) with hot-swapped live sessions and arrow-key navigation.
+- **Voice Profiles & Native Accent** — Supports both voice-preserving translation (`Live Translate · 保音色`) and prebuilt native-accent voice (`Live Translate · 标准音`), plus general `Gemini 4 Live`.
+- **Adaptive Dual-Track Audio Engine** — Pre-fader `AudioWorklet` capture (16 kHz mono PCM16), adaptive jitter buffer with Catmull-Rom resampling and silence compression to eliminate playback stutter, and automatic original-track ducking.
+- **Built-in Telemetry & History** — Expandable dual-track oscilloscope with jitter buffer metrics, curated presets, theater mode (`T`), keyboard shortcuts (`?`), and 50-item local playback history.
+
+## Requirements
+
+- Node.js 20+
+- [`uv`](https://docs.astral.sh/uv/) (used to invoke `yt-dlp` on demand via `uvx` for YouTube progressive stream proxying)
+- A Google Gemini API key (`GEMINI_API_KEY` or `GOOGLE_API_KEY`)
+
+## Quick Start
 
 ```bash
 npm install
-npm run dev   # http://localhost:5200
+export GEMINI_API_KEY="your-api-key"
+npm run dev
 ```
+
+Open `http://localhost:5200` in your browser.
 
 ## Verification
 
@@ -25,3 +41,15 @@ npm run build
 npm run check:proxy
 npm run check:browser
 ```
+
+## Architecture
+
+- `vite.config.js` & `src/server/youtube-stream.js` — Local Vite middleware serving YouTube metadata/streams (with disk caching and HTTP `206` Range support) and relaying `/gemini/live` WebSocket frames to the Gemini Live API without exposing your API key to the browser.
+- `src/models/audio-engine.js` — Pre-fader 16 kHz PCM16 capture worklet, adaptive jitter-buffer playback worklet, and auto-ducking dual-track mixer.
+- `src/models/gemini-live-client.js` — Synchronous binary WebSocket client, engine profiles, and per-language native accent instructions.
+- `src/viewmodel/translator-vm.js` — Session lifecycle, transcript segmentation, scrubbing, and history state.
+- `src/view/ui.js` & `src/style.css` — Broadsheet Delegate Desk UI, waveform scrubber, oscilloscope, and keyboard shortcuts.
+
+## License
+
+[MIT](LICENSE) © 2026 nocoo
