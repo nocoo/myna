@@ -1,55 +1,71 @@
-<div align="center">
+<h1 align="center">🦜 Myna</h1>
+<p align="center">基于 Gemini 4 Live 的 YouTube 视频实时语音同传工作台。</p>
+<p align="center"><a href="docs/README.en.md">English</a></p>
 
-# 🦜 Myna
+## 这是什么
 
-**Real-time simultaneous speech translation workbench for YouTube videos, powered by Gemini 4 Live.**
+Myna 在浏览器中直接流式播放任意 YouTube 视频，并通过 Google 的 `gemini-4-live-translate` 与 `gemini-4-live` 模型提供低延迟实时语音同传与同步双语字幕归档。工作台采用轻量级 Vite 7 与原生 ES 模块构建，通过本地代理转发音频流并保护 API 密钥安全。
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-17150f.svg)](LICENSE)
+## 功能
 
-</div>
+- **同传席位界面（Delegate Desk）**：高对比度报刊风浅色工作台，集成全宽视频舞台、波形进度条、双语字幕栏与底部控制席位。
+- **数字编号语言频道**：支持 8 种目标语言（`en`、`zh-CN`、`ja`、`ko`、`es`、`fr`、`de`、`ru`），支持方向键切换与实时会话热切换。
+- **双音色模式与地道口音**：支持保留原声色同传（`Live Translate · 保音色`）、预置标准母语声线（`Live Translate · 标准音`）以及通用 `Gemini 4 Live`。
+- **自适应双轨音频引擎**：推子前 `AudioWorklet` 采集（16 kHz 单声道 PCM16）、带 Catmull-Rom 重采样与静音压缩的自适应抖动缓冲，以及原声自动闪避（auto-ducking）。
+- **实时遥测与历史记录**：可展开的双轨示波器与抖动缓冲指标、精选预设、影院模式（`T`）、快捷键面板（`?`）及本地 50 条播放历史。
 
-Myna streams any YouTube video directly in the browser while delivering low-latency simultaneous voice translation and a synchronized bilingual transcript via Google's `gemini-4-live-translate` and `gemini-4-live` models.
+## 使用
 
-## Features
+1. 安装依赖并配置 Gemini API 密钥：
 
-- **Delegate Desk Interface** — Broadsheet-inspired light workspace with an edge-to-edge video stage, waveform scrubber, bilingual transcript column, and a bottom delegate desk for session, channel, and mix controls.
-- **Numbered Language Channels** — Switch between 8 target languages (`en`, `zh-CN`, `ja`, `ko`, `es`, `fr`, `de`, `ru`) with hot-swapped live sessions and arrow-key navigation.
-- **Voice Profiles & Native Accent** — Supports both voice-preserving translation (`Live Translate · 保音色`) and prebuilt native-accent voice (`Live Translate · 标准音`), plus general `Gemini 4 Live`.
-- **Adaptive Dual-Track Audio Engine** — Pre-fader `AudioWorklet` capture (16 kHz mono PCM16), adaptive jitter buffer with Catmull-Rom resampling and silence compression to eliminate playback stutter, and automatic original-track ducking.
-- **Built-in Telemetry & History** — Expandable dual-track oscilloscope with jitter buffer metrics, curated presets, theater mode (`T`), keyboard shortcuts (`?`), and 50-item local playback history.
+   ```bash
+   npm install
+   export GEMINI_API_KEY="your-api-key"
+   ```
 
-## Requirements
+2. 启动本地工作台并在浏览器打开 `http://localhost:5200`：
 
-- Node.js 20+
-- [`uv`](https://docs.astral.sh/uv/) (used to invoke `yt-dlp` on demand via `uvx` for YouTube progressive stream proxying)
-- A Google Gemini API key (`GEMINI_API_KEY` or `GOOGLE_API_KEY`)
+   ```bash
+   npm run dev
+   ```
 
-## Quick Start
+3. 选择内置精选预设或粘贴任意 YouTube 链接/11 位视频 ID，点击「开始同传播放」即可开始实时同传。
+
+## 开发
+
+- **运行环境**：Node.js 20+、[`uv`](https://docs.astral.sh/uv/)（通过 `uvx` 按需调用 `yt-dlp` 代理 YouTube 视频流）与 `ffmpeg`。
+- **密钥配置**：本地代理按顺序读取 `GEMINI_API_KEY`、`GOOGLE_API_KEY`，若未设置则回退读取 `~/.config/magpie/providers.json` 中的 `google.key`。
+- **常用命令**：
+
+  ```bash
+  npm run dev      # 启动 Vite 开发服务器与本地代理 (http://localhost:5200)
+  npm run build    # 构建生产包至 dist/
+  npm run preview  # 预览生产构建产物
+  ```
+
+## 测试
+
+以下实测脚本均需先启动 `npm run dev`（监听 `http://localhost:5200`）并确保已配置有效 Gemini API 密钥：
 
 ```bash
-npm install
-export GEMINI_API_KEY="your-api-key"
-npm run dev
+npm run check:proxy    # 验证 /api/youtube/* 代理、ffmpeg 解码与 /gemini/live 实时翻译通路
+npm run check:browser  # 启动本机 Chrome CDP (9344) 验证播放、同传、拖拽定位与 50 条历史持久化
 ```
 
-Open `http://localhost:5200` in your browser.
+## 技术栈
 
-## Verification
+- **前端框架与构建**：Vite 7、原生 ES 模块（MVVM 分层：`src/models/`、`src/viewmodel/`、`src/view/`）与原生 CSS。
+- **音频管线**：Web Audio API `AudioWorklet`（16 kHz PCM16 采集、自适应抖动缓冲回放与双轨自动闪避）。
+- **本地代理**：Vite 中间件、`ws`（`/gemini/live` 双向 WebSocket 转发）与 `uvx yt-dlp`（带 `/tmp` 磁盘缓存与 HTTP `206` Range 支持）。
+- **AI 模型**：Google Gemini 4 Live API（`gemini-4-live-translate`、`gemini-4-live`）。
 
-```bash
-npm run build
-npm run check:proxy
-npm run check:browser
-```
+## 文档
 
-## Architecture
+- [产品规格 (PRODUCT.md)](PRODUCT.md)
+- [设计规范 (DESIGN.md)](DESIGN.md)
+- [开发契约 (AGENTS.md)](AGENTS.md)
+- [事故复盘 (Retrospective.md)](Retrospective.md)
 
-- `vite.config.js` & `src/server/youtube-stream.js` — Local Vite middleware serving YouTube metadata/streams (with disk caching and HTTP `206` Range support) and relaying `/gemini/live` WebSocket frames to the Gemini Live API without exposing your API key to the browser.
-- `src/models/audio-engine.js` — Pre-fader 16 kHz PCM16 capture worklet, adaptive jitter-buffer playback worklet, and auto-ducking dual-track mixer.
-- `src/models/gemini-live-client.js` — Synchronous binary WebSocket client, engine profiles, and per-language native accent instructions.
-- `src/viewmodel/translator-vm.js` — Session lifecycle, transcript segmentation, scrubbing, and history state.
-- `src/view/ui.js` & `src/style.css` — Broadsheet Delegate Desk UI, waveform scrubber, oscilloscope, and keyboard shortcuts.
-
-## License
+## 许可证
 
 [MIT](LICENSE) © 2026 nocoo
