@@ -1,12 +1,53 @@
 export const TARGET_LANGUAGES = [
-  { code: 'en', name: 'English', label: '英语 (English)', accent: 'General American English as spoken by a native US news anchor' },
-  { code: 'zh-CN', name: 'Simplified Chinese', label: '简体中文', accent: 'Standard Mandarin (Putonghua) as spoken by a mainland China CCTV news anchor, 标准普通话，字正腔圆' },
-  { code: 'ja', name: 'Japanese', label: '日语 (日本語)', accent: 'Standard Tokyo Japanese (標準語) as spoken by an NHK announcer' },
-  { code: 'ko', name: 'Korean', label: '韩语 (한국어)', accent: 'Standard Seoul Korean (표준어) as spoken by a KBS news anchor' },
-  { code: 'es', name: 'Spanish', label: '西班牙语 (Español)', accent: 'neutral native Spanish as spoken by a professional news anchor' },
-  { code: 'fr', name: 'French', label: '法语 (Français)', accent: 'standard Parisian French as spoken by a native news anchor' },
-  { code: 'de', name: 'German', label: '德语 (Deutsch)', accent: 'standard High German (Hochdeutsch) as spoken by a native news anchor' },
-  { code: 'ru', name: 'Russian', label: '俄语 (Русский)', accent: 'standard Moscow Russian as spoken by a native news anchor' },
+  {
+    code: 'en',
+    name: 'English',
+    label: '英语 (English)',
+    accent: 'General American English as spoken by a native US news anchor',
+  },
+  {
+    code: 'zh-CN',
+    name: 'Simplified Chinese',
+    label: '简体中文',
+    accent:
+      'Standard Mandarin (Putonghua) as spoken by a mainland China CCTV news anchor, 标准普通话，字正腔圆',
+  },
+  {
+    code: 'ja',
+    name: 'Japanese',
+    label: '日语 (日本語)',
+    accent: 'Standard Tokyo Japanese (標準語) as spoken by an NHK announcer',
+  },
+  {
+    code: 'ko',
+    name: 'Korean',
+    label: '韩语 (한국어)',
+    accent: 'Standard Seoul Korean (표준어) as spoken by a KBS news anchor',
+  },
+  {
+    code: 'es',
+    name: 'Spanish',
+    label: '西班牙语 (Español)',
+    accent: 'neutral native Spanish as spoken by a professional news anchor',
+  },
+  {
+    code: 'fr',
+    name: 'French',
+    label: '法语 (Français)',
+    accent: 'standard Parisian French as spoken by a native news anchor',
+  },
+  {
+    code: 'de',
+    name: 'German',
+    label: '德语 (Deutsch)',
+    accent: 'standard High German (Hochdeutsch) as spoken by a native news anchor',
+  },
+  {
+    code: 'ru',
+    name: 'Russian',
+    label: '俄语 (Русский)',
+    accent: 'standard Moscow Russian as spoken by a native news anchor',
+  },
 ]
 
 // Engine profiles shown in the model picker; "native" swaps the voice-preserving clone for a prebuilt native voice

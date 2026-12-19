@@ -37,7 +37,7 @@ function writeHistory(list) {
 }
 
 export function loadHistory() {
-  let rawText = null
+  let rawText
   try {
     rawText = localStorage.getItem(HISTORY_STORAGE_KEY)
   } catch {

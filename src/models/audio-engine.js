@@ -262,14 +262,12 @@ function loadWorkletCode(ctx, code) {
 export class DualStreamAudioEngine {
   #video
   #ctx = null
-  #mediaSource = null
   #sourceGain = null
   #translatedGain = null
   #analyser = null
   #analyserBuf = null
   #translatedAnalyser = null
   #translatedAnalyserBuf = null
-  #captureWorklet = null
   #playerWorklet = null
   #silentSink = null
   #initPromise = null
@@ -349,7 +347,6 @@ export class DualStreamAudioEngine {
     this.#ctx = ctx
 
     const source = ctx.createMediaElementSource(this.#video)
-    this.#mediaSource = source
 
     this.#sourceGain = ctx.createGain()
     this.#translatedGain = ctx.createGain()
@@ -375,7 +372,6 @@ export class DualStreamAudioEngine {
       const pcm16 = new Int16Array(ev.data)
       for (const fn of this.#frameCallbacks) fn({ pcm16 })
     }
-    this.#captureWorklet = capture
 
     const player = new AudioWorkletNode(ctx, 'pcm-stream-player', {
       numberOfInputs: 0,
@@ -541,7 +537,10 @@ export class DualStreamAudioEngine {
     const isIdlePadding = maxInt16 <= IDLE_FILLER_INT16_MAX
 
     // Pure-zero padding only adds latency once the jitter buffer is primed or already deep
-    if (isIdlePadding && (!this.#playerActive || this.#playerBufferedMs > this.#playerTargetMs + 200)) {
+    if (
+      isIdlePadding &&
+      (!this.#playerActive || this.#playerBufferedMs > this.#playerTargetMs + 200)
+    ) {
       return { scheduled: false, isSpeech: false, duration: 0, peak }
     }
 

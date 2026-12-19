@@ -19,37 +19,38 @@ Myna 在浏览器中直接流式播放任意 YouTube 视频，并通过 Google �
 1. 安装依赖并配置 Gemini API 密钥：
 
    ```bash
-   npm install
+   bun install
    export GEMINI_API_KEY="your-api-key"
    ```
 
 2. 启动本地工作台并在浏览器打开 `http://localhost:5200`：
 
    ```bash
-   npm run dev
+   bun run dev
    ```
 
 3. 选择内置精选预设或粘贴任意 YouTube 链接/11 位视频 ID，点击「开始同传播放」即可开始实时同传。
 
 ## 开发
 
-- **运行环境**：Node.js 20+、[`uv`](https://docs.astral.sh/uv/)（通过 `uvx` 按需调用 `yt-dlp` 代理 YouTube 视频流）与 `ffmpeg`。
+- **运行环境**：Bun 1.5+（包管理与静态检查）、Node.js 20+（Vite / `ws` 本地运行与校验脚本）、[`uv`](https://docs.astral.sh/uv/)（通过 `uvx` 按需调用 `yt-dlp` 代理 YouTube 视频流）与 `ffmpeg`。
 - **密钥配置**：本地代理按顺序读取 `GEMINI_API_KEY`、`GOOGLE_API_KEY`，若未设置则回退读取 `~/.config/magpie/providers.json` 中的 `google.key`。
 - **常用命令**：
 
   ```bash
-  npm run dev      # 启动 Vite 开发服务器与本地代理 (http://localhost:5200)
-  npm run build    # 构建生产包至 dist/
-  npm run preview  # 预览生产构建产物
+  bun run dev      # 启动 Vite 开发服务器与本地代理 (http://localhost:5200)
+  bun run build    # 构建生产包至 dist/
+  bun run preview  # 预览生产构建产物
+  bun run check    # 执行 bun fmt / bun lint / bun check 静态检查
   ```
 
 ## 测试
 
-以下实测脚本均需先启动 `npm run dev`（监听 `http://localhost:5200`）并确保已配置有效 Gemini API 密钥：
+以下实测脚本均需先启动 `bun run dev`（监听 `http://localhost:5200`）并确保已配置有效 Gemini API 密钥：
 
 ```bash
-npm run check:proxy    # 验证 /api/youtube/* 代理、ffmpeg 解码与 /gemini/live 实时翻译通路
-npm run check:browser  # 启动本机 Chrome CDP (9344) 验证播放、同传、拖拽定位与 50 条历史持久化
+bun run check:proxy    # 验证 /api/youtube/* 代理、ffmpeg 解码与 /gemini/live 实时翻译通路
+bun run check:browser  # 启动本机 Chrome CDP (9344) 验证播放、同传、拖拽定位与 50 条历史持久化
 ```
 
 ## 技术栈

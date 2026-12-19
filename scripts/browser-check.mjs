@@ -103,7 +103,9 @@ try {
   await evaluate(`localStorage.removeItem('gemini-live-yt-history-v1')`)
   await send('Page.reload', { ignoreCache: true })
   for (let i = 0; i < 40; i++) {
-    const ready = await evaluate(`document.querySelectorAll('[data-preset-id]').length >= 5 && document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-video-title]').textContent.includes('黄仁勋')`)
+    const ready = await evaluate(
+      `document.querySelectorAll('[data-preset-id]').length >= 5 && document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-video-title]').textContent.includes('黄仁勋')`,
+    )
     if (ready) break
     await sleep(250)
   }
@@ -112,7 +114,12 @@ try {
   if (presets < 5) throw new Error(`Expected >= 5 preset cards, got ${presets}`)
   const initial = await snapshot()
   console.log('Initial:', initial.title, '| width:', initial.studioWidth, '/', initial.winWidth)
-  if (initial.studioWidth !== initial.winWidth || !initial.title.includes('黄仁勋') || initial.targetLang !== 'zh-CN' || initial.posterHidden) {
+  if (
+    initial.studioWidth !== initial.winWidth ||
+    !initial.title.includes('黄仁勋') ||
+    initial.targetLang !== 'zh-CN' ||
+    initial.posterHidden
+  ) {
     throw new Error(`Initial state mismatch: ${JSON.stringify(initial)}`)
   }
 
@@ -146,7 +153,14 @@ try {
     }
   }
 
-  if (s1.readyState < 2 || s1.played < 5 || s1.frames < 40 || s1.ttsSec <= 0 || s1.hudHidden || !s1.hudDst) {
+  if (
+    s1.readyState < 2 ||
+    s1.played < 5 ||
+    s1.frames < 40 ||
+    s1.ttsSec <= 0 ||
+    s1.hudHidden ||
+    !s1.hudDst
+  ) {
     throw new Error(`Jensen Huang hearing zh-CN assertion failed: ${JSON.stringify(s1)}`)
   }
 
@@ -229,7 +243,11 @@ try {
     }
   })()`)
   console.log('Scrub drag preview:', JSON.stringify(dragPreview))
-  if (dragPreview.tooltipHidden || !dragPreview.tooltipText || dragPreview.timeText !== dragPreview.tooltipText) {
+  if (
+    dragPreview.tooltipHidden ||
+    !dragPreview.tooltipText ||
+    dragPreview.timeText !== dragPreview.tooltipText
+  ) {
     throw new Error(`Scrub tooltip/time mismatch during drag: ${JSON.stringify(dragPreview)}`)
   }
 
@@ -241,7 +259,9 @@ try {
     framesBefore: Number(document.querySelector('[data-stat-frames]').textContent),
   })`)
   await sleep(1000)
-  const afterDragFrames = await evaluate(`Number(document.querySelector('[data-stat-frames]').textContent)`)
+  const afterDragFrames = await evaluate(
+    `Number(document.querySelector('[data-stat-frames]').textContent)`,
+  )
   console.log('After drag seek:', JSON.stringify({ ...afterDrag, afterDragFrames }))
   const expectedTarget = 0.45 * afterDrag.duration
   if (
@@ -249,7 +269,9 @@ try {
     Math.abs(afterDrag.currentTime - expectedTarget) > 6 ||
     afterDragFrames <= afterDrag.framesBefore
   ) {
-    throw new Error(`Drag seek verification failed: ${JSON.stringify({ ...afterDrag, afterDragFrames, expectedTarget })}`)
+    throw new Error(
+      `Drag seek verification failed: ${JSON.stringify({ ...afterDrag, afterDragFrames, expectedTarget })}`,
+    )
   }
 
   console.log('Clicking preset card KRk_QW2vnlo (zh -> en)...')
@@ -264,8 +286,17 @@ try {
     )
   }
 
-  if (s2.targetLang !== 'en' || s2.readyState < 2 || s2.played < 4 || s2.frames < 30 || s2.ttsSec <= 0 || errors.length > 0) {
-    throw new Error(`Preset switch assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`)
+  if (
+    s2.targetLang !== 'en' ||
+    s2.readyState < 2 ||
+    s2.played < 4 ||
+    s2.frames < 30 ||
+    s2.ttsSec <= 0 ||
+    errors.length > 0
+  ) {
+    throw new Error(
+      `Preset switch assertion failed: errors=${JSON.stringify(errors)} s2=${JSON.stringify(s2)}`,
+    )
   }
 
   const liveHistory = await evaluate(`({
@@ -317,12 +348,16 @@ try {
 
   await send('Page.reload', { ignoreCache: true })
   for (let i = 0; i < 40; i++) {
-    const ready = await evaluate(`document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-history-count]').textContent.trim() === '50/50'`)
+    const ready = await evaluate(
+      `document.querySelector('[data-conn]').textContent.trim() === '就绪' && document.querySelector('[data-history-count]').textContent.trim() === '50/50'`,
+    )
     if (ready) break
     await sleep(250)
   }
 
-  const cappedCount = await evaluate(`JSON.parse(localStorage.getItem('gemini-live-yt-history-v1') || '[]').length`)
+  const cappedCount = await evaluate(
+    `JSON.parse(localStorage.getItem('gemini-live-yt-history-v1') || '[]').length`,
+  )
   if (cappedCount !== 50) throw new Error(`Expected localStorage cap at 50, got ${cappedCount}`)
 
   await evaluate(`document.querySelector('[data-action="toggle-history"]').click()`)
@@ -344,7 +379,9 @@ try {
 
   await evaluate(`document.querySelector('[data-history-id="Ea6ajW5hcCY"]').click()`)
   for (let i = 0; i < 30; i++) {
-    const picked = await evaluate(`document.querySelector('[data-video-title]').textContent.includes('Demis') || document.querySelector('[data-video-title]').textContent.includes('DeepMind')`)
+    const picked = await evaluate(
+      `document.querySelector('[data-video-title]').textContent.includes('Demis') || document.querySelector('[data-video-title]').textContent.includes('DeepMind')`,
+    )
     if (picked) break
     await sleep(250)
   }
@@ -360,7 +397,12 @@ try {
     }
   })()`)
   console.log('After picking history video:', JSON.stringify(afterPick))
-  if (!afterPick.popHidden || afterPick.topId !== 'Ea6ajW5hcCY' || afterPick.len !== 50 || afterPick.uniqueLen !== 50) {
+  if (
+    !afterPick.popHidden ||
+    afterPick.topId !== 'Ea6ajW5hcCY' ||
+    afterPick.len !== 50 ||
+    afterPick.uniqueLen !== 50
+  ) {
     throw new Error(`History pick promotion failed: ${JSON.stringify(afterPick)}`)
   }
 
@@ -377,7 +419,11 @@ try {
     }
   })()`)
   console.log('History strip check:', JSON.stringify(stripCheck))
-  if (stripCheck.stripHidden || stripCheck.cards !== 50 || Math.abs(stripCheck.studioH - stripCheck.winH) > 2) {
+  if (
+    stripCheck.stripHidden ||
+    stripCheck.cards !== 50 ||
+    Math.abs(stripCheck.studioH - stripCheck.winH) > 2
+  ) {
     throw new Error(`History strip assertion failed: ${JSON.stringify(stripCheck)}`)
   }
 

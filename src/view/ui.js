@@ -155,7 +155,10 @@ function setText(node, value) {
 }
 
 const esc = (s) =>
-  String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+  String(s).replace(
+    /[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+  )
 
 const fmtTime = (sec) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, '0')}`
 
@@ -478,15 +481,15 @@ export function renderView(state) {
   if (stripKey !== renderedHistoryStripKey) {
     renderedHistoryStripKey = stripKey
     if (history.length === 0) {
-      el.historyStrip.innerHTML =
-        `<p class="program-empty">暂无最近播放记录，开始播放任意视频后将自动收录（最多保留 ${historyMax} 条）。</p>`
+      el.historyStrip.innerHTML = `<p class="program-empty">暂无最近播放记录，开始播放任意视频后将自动收录（最多保留 ${historyMax} 条）。</p>`
     } else {
       el.historyStrip.innerHTML = history
         .map((item) =>
           programCard(
             'data-history-card-id',
             item.videoId,
-            item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`,
+            item.thumbnailUrl ||
+              `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`,
             item.title,
             `${item.channel} · ${fmtRelativeTime(item.playedAt)}`,
             item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT',
@@ -500,7 +503,10 @@ export function renderView(state) {
   el.historyPopover.hidden = !state.historyPopoverOpen
   if (state.historyPopoverOpen) {
     positionHistoryPopover()
-    if (document.activeElement !== el.historyFilter && el.historyFilter.value !== state.historyFilter) {
+    if (
+      document.activeElement !== el.historyFilter &&
+      el.historyFilter.value !== state.historyFilter
+    ) {
       el.historyFilter.value = state.historyFilter
     }
     setText(el.historyCap, `${history.length} / ${historyMax}`)
@@ -533,7 +539,8 @@ export function renderView(state) {
           const active = item.videoId === currentId ? ' active' : ''
           const langBadge = item.lang === 'zh' ? '中文' : item.lang === 'en' ? 'EN' : 'YT'
           const thumb =
-            item.thumbnailUrl || `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`
+            item.thumbnailUrl ||
+            `https://i.ytimg.com/vi/${encodeURIComponent(item.videoId)}/mqdefault.jpg`
           return (
             `<div class="history-row${active}">` +
             `<button type="button" class="history-pick" data-history-id="${esc(item.videoId)}">` +
@@ -556,7 +563,11 @@ export function renderView(state) {
     }
   }
 
-  if (document.activeElement !== el.ytInput && state.youtubeInput && el.ytInput.value !== state.youtubeInput) {
+  if (
+    document.activeElement !== el.ytInput &&
+    state.youtubeInput &&
+    el.ytInput.value !== state.youtubeInput
+  ) {
     el.ytInput.value = state.youtubeInput
   }
 
@@ -573,7 +584,8 @@ export function renderView(state) {
       el.posterImg.dataset.base = posterSrc
       const hi = posterSrc.replace(/\/(?:hq|mq|sd)default\.jpg$/, '/maxresdefault.jpg')
       el.posterImg.onload = () => {
-        if (el.posterImg.naturalWidth <= 120 && el.posterImg.src !== posterSrc) el.posterImg.src = posterSrc
+        if (el.posterImg.naturalWidth <= 120 && el.posterImg.src !== posterSrc)
+          el.posterImg.src = posterSrc
       }
       el.posterImg.onerror = () => {
         if (el.posterImg.src !== posterSrc) el.posterImg.src = posterSrc
@@ -643,7 +655,10 @@ export function renderView(state) {
   const srcLangLabel = state.currentVideo?.lang === 'zh' ? '中文演讲' : 'English Speech'
   setText(el.emptyRoute, `${srcLangLabel} → ${langLabel} · 实时双语声流`)
 
-  setText(el.sourceBadge, state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落')
+  setText(
+    el.sourceBadge,
+    state.speechReceiving ? '正在输出译音' : state.playing ? '实时同传中' : '当前段落',
+  )
   setText(
     el.translatedBadge,
     state.speechReceiving ? '正在配音' : state.playing ? '监听中' : '等待语音',
@@ -721,7 +736,10 @@ export function renderView(state) {
   setText(el.sourceVolVal, `${sourcePct}%`)
   setText(el.translatedVolVal, `${translatedPct}%`)
   el.sourceVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, sourcePct))}%`)
-  el.translatedVol.style.setProperty('--fill', `${Math.max(0, Math.min(100, (translatedPct / 150) * 100))}%`)
+  el.translatedVol.style.setProperty(
+    '--fill',
+    `${Math.max(0, Math.min(100, (translatedPct / 150) * 100))}%`,
+  )
 
   setText(el.sourceDb, `${state.sourceDb.toFixed(0)} dB`)
   el.sourceLevel.style.width = `${dbToPct(state.sourceDb).toFixed(1)}%`
@@ -740,7 +758,8 @@ export function renderView(state) {
     setText(el.jitterStat, `${state.jitterBuffer.bufferedMs} / ${state.jitterBuffer.targetMs} ms`)
   }
   if (el.rateStat) setText(el.rateStat, `${state.rate}×`)
-  if (el.readyStat) setText(el.readyStat, READY_LABELS[state.videoReadyState] ?? String(state.videoReadyState))
+  if (el.readyStat)
+    setText(el.readyStat, READY_LABELS[state.videoReadyState] ?? String(state.videoReadyState))
 
   setText(el.time, fmtTime(state.position))
   setText(el.duration, state.duration ? fmtTime(state.duration) : '--:--')
@@ -749,7 +768,10 @@ export function renderView(state) {
   const posInt = Math.round(state.position || 0)
   el.progressBar.setAttribute('aria-valuemax', String(durInt || 100))
   el.progressBar.setAttribute('aria-valuenow', String(durInt ? posInt : 0))
-  el.progressBar.setAttribute('aria-valuetext', `${fmtTime(state.position)} / ${state.duration ? fmtTime(state.duration) : '--:--'}`)
+  el.progressBar.setAttribute(
+    'aria-valuetext',
+    `${fmtTime(state.position)} / ${state.duration ? fmtTime(state.duration) : '--:--'}`,
+  )
   drawWaveformScrubber(state)
   drawLiveScope(state)
 }

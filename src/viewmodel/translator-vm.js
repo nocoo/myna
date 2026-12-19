@@ -105,7 +105,12 @@ export class TranslatorViewModel {
         return
       }
       this.#hasPlayed = true
-      if (this.#phase === 'paused' || this.#phase === 'idle' || this.#phase === 'ready' || this.#phase === 'streaming') {
+      if (
+        this.#phase === 'paused' ||
+        this.#phase === 'idle' ||
+        this.#phase === 'ready' ||
+        this.#phase === 'streaming'
+      ) {
         this.#phase = 'streaming'
         this.#phaseDetail = ''
       }
@@ -119,7 +124,12 @@ export class TranslatorViewModel {
         return
       }
       this.#hasPlayed = true
-      if (this.#phase === 'streaming' || this.#phase === 'ready' || this.#phase === 'paused' || this.#phase === 'idle') {
+      if (
+        this.#phase === 'streaming' ||
+        this.#phase === 'ready' ||
+        this.#phase === 'paused' ||
+        this.#phase === 'idle'
+      ) {
         this.#phase = 'streaming'
         this.#phaseDetail = ''
       }
@@ -128,7 +138,12 @@ export class TranslatorViewModel {
     })
 
     this.#videoEl.addEventListener('pause', () => {
-      if (this.#suppressMediaEvents || this.#loadingVideo || this.#scrubbing || this.#videoEl.ended) {
+      if (
+        this.#suppressMediaEvents ||
+        this.#loadingVideo ||
+        this.#scrubbing ||
+        this.#videoEl.ended
+      ) {
         this.#notify()
         return
       }
@@ -187,7 +202,8 @@ export class TranslatorViewModel {
     const levels = this.#audio.sampleLevels()
     const duration = this.#audio.duration
     const position = this.#audio.position
-    const effectivePosition = this.#scrubbing && duration > 0 ? this.#scrubRatio * duration : position
+    const effectivePosition =
+      this.#scrubbing && duration > 0 ? this.#scrubRatio * duration : position
     const bufferedEnd = this.#audio.bufferedEnd
     const now = performance.now()
     const holdActive = now < this.#hudHoldUntil
@@ -718,7 +734,7 @@ export class TranslatorViewModel {
     this.#firstStreamSentAt = 0
     this.#closeSession()
 
-    let actualSec = targetSec
+    let actualSec
     this.#suppressMediaEvents = true
     try {
       actualSec = await this.#audio.seekTo(targetSec, { allowReload: true })

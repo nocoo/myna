@@ -12,7 +12,8 @@ import {
 
 const LOCAL_WS_PATH = '/gemini/live'
 const UPSTREAM_HOST = 'generativelanguage.googleapis.com'
-const UPSTREAM_PATH = '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
+const UPSTREAM_PATH =
+  '/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent'
 const MODELS = ['gemini-4-live-translate', 'gemini-4-live-translate-native', 'gemini-4-live']
 
 function resolveApiKey(env) {
@@ -135,7 +136,10 @@ function geminiLivePlugin(env) {
         })
 
         client.on('close', () => {
-          if (upstream.readyState === WebSocket.OPEN || upstream.readyState === WebSocket.CONNECTING) {
+          if (
+            upstream.readyState === WebSocket.OPEN ||
+            upstream.readyState === WebSocket.CONNECTING
+          ) {
             upstream.close()
           }
         })

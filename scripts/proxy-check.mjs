@@ -14,7 +14,9 @@ if (!presets?.length || presets[0].videoId !== 'oFK5wiVn1oI') {
   throw new Error(`Unexpected default preset: ${JSON.stringify(presets?.[0])}`)
 }
 
-const info = await fetch(`${BASE_HTTP}/api/youtube/info?url=${encodeURIComponent(TEST_VIDEO)}`).then((r) => r.json())
+const info = await fetch(
+  `${BASE_HTTP}/api/youtube/info?url=${encodeURIComponent(TEST_VIDEO)}`,
+).then((r) => r.json())
 if (!info.streamUrl) throw new Error(`Failed to resolve YouTube info: ${JSON.stringify(info)}`)
 console.log('YouTube video:', info.videoId, '|', info.title)
 
@@ -83,7 +85,10 @@ await new Promise((resolve, reject) => {
         ws.send(
           JSON.stringify({
             realtimeInput: {
-              audio: { data: pcm.subarray(i, i + 3200).toString('base64'), mimeType: 'audio/pcm;rate=16000' },
+              audio: {
+                data: pcm.subarray(i, i + 3200).toString('base64'),
+                mimeType: 'audio/pcm;rate=16000',
+              },
             },
           }),
         )

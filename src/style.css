@@ -4,7 +4,10 @@
   font-weight: 100 900;
   font-display: swap;
   src: url('/fonts/libre-franklin-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'Libre Franklin';
@@ -12,7 +15,9 @@
   font-weight: 100 900;
   font-display: swap;
   src: url('/fonts/libre-franklin-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Source Serif 4';
@@ -20,7 +25,10 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('/fonts/source-serif-4-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'Source Serif 4';
@@ -28,7 +36,9 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('/fonts/source-serif-4-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Source Serif 4';
@@ -36,7 +46,10 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('/fonts/source-serif-4-italic-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'Source Serif 4';
@@ -44,7 +57,9 @@
   font-weight: 200 900;
   font-display: swap;
   src: url('/fonts/source-serif-4-italic-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Bodoni Moda';
@@ -52,7 +67,10 @@
   font-weight: 400 900;
   font-display: swap;
   src: url('/fonts/bodoni-moda-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'Bodoni Moda';
@@ -60,7 +78,9 @@
   font-weight: 400 900;
   font-display: swap;
   src: url('/fonts/bodoni-moda-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Bodoni Moda';
@@ -68,7 +88,10 @@
   font-weight: 400 900;
   font-display: swap;
   src: url('/fonts/bodoni-moda-italic-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'Bodoni Moda';
@@ -76,7 +99,9 @@
   font-weight: 400 900;
   font-display: swap;
   src: url('/fonts/bodoni-moda-italic-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -84,7 +109,10 @@
   font-weight: 400;
   font-display: swap;
   src: url('/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+  unicode-range:
+    U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329,
+    U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
 }
 @font-face {
   font-family: 'JetBrains Mono';
@@ -92,7 +120,9 @@
   font-weight: 400;
   font-display: swap;
   src: url('/fonts/jetbrains-mono-latin.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+  unicode-range:
+    U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
 :root {
@@ -115,7 +145,8 @@
   --ochre-wash: rgba(147, 96, 15, 0.11);
   --green: #2d6a45;
 
-  --f-sans: 'Libre Franklin', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
+  --f-sans:
+    'Libre Franklin', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, sans-serif;
   --f-serif: 'Source Serif 4', 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', serif;
   --f-cjk: 'Songti SC', 'STSong', 'Noto Serif SC', 'Source Han Serif SC', 'Source Serif 4', serif;
   --f-display: 'Bodoni Moda', 'Songti SC', serif;
@@ -315,7 +346,9 @@ b,
   background: var(--sheet);
   border: 1px solid var(--rule-2);
   border-radius: 3px;
-  transition: border-color 150ms, box-shadow 150ms;
+  transition:
+    border-color 150ms,
+    box-shadow 150ms;
 }
 
 .omni:focus-within {
@@ -375,7 +408,9 @@ b,
   border-radius: 3px;
   font: 500 12.5px var(--f-sans);
   color: var(--ink);
-  transition: background 150ms, border-color 150ms;
+  transition:
+    background 150ms,
+    border-color 150ms;
 }
 
 .mast-btn:hover,
@@ -507,7 +542,9 @@ b,
   text-decoration: underline;
   text-decoration-color: var(--rule-2);
   text-underline-offset: 3px;
-  transition: color 150ms, text-decoration-color 150ms;
+  transition:
+    color 150ms,
+    text-decoration-color 150ms;
 }
 
 .agenda-link:hover {
@@ -552,7 +589,12 @@ b,
   inset: 0;
   background:
     linear-gradient(180deg, rgba(15, 14, 12, 0.5) 0%, rgba(15, 14, 12, 0) 22%),
-    linear-gradient(0deg, rgba(15, 14, 12, 0.9) 0%, rgba(15, 14, 12, 0.35) 34%, rgba(15, 14, 12, 0) 58%);
+    linear-gradient(
+      0deg,
+      rgba(15, 14, 12, 0.9) 0%,
+      rgba(15, 14, 12, 0.35) 34%,
+      rgba(15, 14, 12, 0) 58%
+    );
 }
 
 .poster-top {
@@ -597,7 +639,9 @@ b,
   background: var(--sheet);
   color: var(--ink);
   box-shadow: 0 18px 40px -10px rgba(0, 0, 0, 0.55);
-  transition: transform 300ms var(--ease), background 150ms;
+  transition:
+    transform 300ms var(--ease),
+    background 150ms;
 }
 
 .poster-play::after {
@@ -606,7 +650,9 @@ b,
   inset: -11px;
   border-radius: 50%;
   border: 1px solid rgba(250, 248, 243, 0.45);
-  transition: inset 300ms var(--ease), border-color 300ms;
+  transition:
+    inset 300ms var(--ease),
+    border-color 300ms;
 }
 
 .poster-play:hover {
@@ -735,7 +781,9 @@ b,
   border-radius: 50%;
   background: var(--ink);
   color: var(--paper);
-  transition: transform 200ms var(--ease), background 150ms;
+  transition:
+    transform 200ms var(--ease),
+    background 150ms;
 }
 
 .t-play[data-playing='0'] svg[data-mini-play] {
@@ -776,7 +824,10 @@ b,
   border-radius: 3px;
   color: var(--ink-2);
   font: 400 11px var(--f-mono);
-  transition: background 150ms, color 150ms, border-color 150ms;
+  transition:
+    background 150ms,
+    color 150ms,
+    border-color 150ms;
 }
 
 .t-step:hover {
@@ -845,7 +896,9 @@ b,
   border-radius: 2px;
   font: 400 11px var(--f-mono);
   color: var(--ink-3);
-  transition: background 150ms, color 150ms;
+  transition:
+    background 150ms,
+    color 150ms;
 }
 
 .rates button:hover {
@@ -911,7 +964,10 @@ b,
   border: 1px solid var(--rule-2);
   font: 600 11px/1 var(--f-sans);
   color: var(--ink-3);
-  transition: background 200ms, color 200ms, border-color 200ms;
+  transition:
+    background 200ms,
+    color 200ms,
+    border-color 200ms;
 }
 
 .onair::before {
@@ -1213,7 +1269,9 @@ b,
   border-radius: 2px;
   font: 600 11.5px var(--f-sans);
   color: var(--ink-2);
-  transition: background 150ms, color 150ms;
+  transition:
+    background 150ms,
+    color 150ms;
 }
 
 .scope-toggle:hover {
@@ -1255,7 +1313,9 @@ b,
   font: 700 13px var(--f-cjk);
   letter-spacing: 0.04em;
   color: var(--ink-3);
-  transition: color 150ms, border-color 150ms;
+  transition:
+    color 150ms,
+    border-color 150ms;
 }
 
 .media-tab:hover {
@@ -1428,7 +1488,11 @@ b,
   color: var(--paper);
   font: 700 14.5px var(--f-sans);
   letter-spacing: 0.06em;
-  transition: background 150ms, color 150ms, box-shadow 150ms, transform 150ms;
+  transition:
+    background 150ms,
+    color 150ms,
+    box-shadow 150ms,
+    transform 150ms;
 }
 
 .session-key:hover {
@@ -1544,7 +1608,11 @@ b,
 .lang-key {
   border: 1px solid var(--rule-2);
   background: var(--sheet);
-  transition: border-color 150ms, background 200ms, color 200ms, transform 150ms;
+  transition:
+    border-color 150ms,
+    background 200ms,
+    color 200ms,
+    transform 150ms;
 }
 
 .lang-key:hover {
@@ -1670,7 +1738,9 @@ b,
   border-radius: 2px;
   font: 500 12.5px var(--f-sans);
   color: var(--ink-2);
-  transition: background 150ms, color 150ms;
+  transition:
+    background 150ms,
+    color 150ms;
 }
 
 .segmented button:hover {
@@ -1965,7 +2035,9 @@ b,
   place-items: center;
   border-radius: 3px;
   color: var(--ink-3);
-  transition: color 150ms, background 150ms;
+  transition:
+    color 150ms,
+    background 150ms;
 }
 
 .history-remove:hover {
