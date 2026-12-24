@@ -1,4 +1,5 @@
-<h1 align="center">🦜 Myna</h1>
+<p align="center"><img src="../logo.png" width="128" alt="Myna logo" /></p>
+<h1 align="center">Myna</h1>
 <p align="center">Real-time simultaneous speech translation workbench for YouTube videos, powered by Gemini 4 Live.</p>
 <p align="center"><a href="../README.md">简体中文</a></p>
 

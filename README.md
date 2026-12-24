@@ -1,4 +1,5 @@
-<h1 align="center">🦜 Myna</h1>
+<p align="center"><img src="logo.png" width="128" alt="Myna logo" /></p>
+<h1 align="center">Myna</h1>
 <p align="center">基于 Gemini 4 Live 的 YouTube 视频实时语音同传工作台。</p>
 <p align="center"><a href="docs/README.en.md">English</a></p>
 

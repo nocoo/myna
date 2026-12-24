@@ -312,6 +312,13 @@ b,
   flex: none;
 }
 
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  align-self: center;
+  flex: none;
+}
+
 .brand-name {
   font: 700 27px/1 var(--f-display);
   letter-spacing: -0.015em;
@@ -421,6 +428,7 @@ b,
 }
 
 .mast-icon {
+  text-decoration: none;
   width: 34px;
   padding: 0;
   justify-content: center;
